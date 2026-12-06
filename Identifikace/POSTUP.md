@@ -41,6 +41,20 @@ Kanály jsou vázané symbolicky na ADS port 851, AmsNetId `127.0.0.1.1.1`.
 
 ---
 
+## Kde se tenhle postup liší od skript
+
+Kostra je podle kapitoly 11, ale ve dvou věcech jdu jinudy. Obojí je vědomé
+a dá se obhájit — jen o tom musíš vědět, kdyby se někdo ptal.
+
+| | skripta | tady | proč |
+|---|---|---|---|
+| měření | exportují **jen obě teploty**, tedy odezva se zapnutým PID | navíc **topný výkon**, měření v ručním režimu | ze zapnuté smyčky se identifikuje regulátor i soustava dohromady, viz níž |
+| načtení dat | ruční import přes *Home → Import Data* do matice | skript `nacti_data.m` | stejný výsledek, jen reprodukovatelný; navíc ošetří nulové počáteční podmínky |
+
+Pokud bys chtěl jít přesně podle skript, stačí v kroku 3 exportovat jen obě
+teploty a v kroku 5 použít `sysdata(:,1)` jako vstup — skript ten případ
+pozná sám a jen tě upozorní, že jde o uzavřenou smyčku.
+
 ## 1. Příprava
 
 - Platná licence TwinCAT (trial se generuje na 7 dní, captcha)
@@ -119,41 +133,112 @@ Výsledek vypadá takhle, pro každý kanál dvojice sloupců čas a hodnota:
 
 Časová značka je LDAP/FILETIME, tedy počet 100 ns intervalů od roku 1601.
 
-## 4. MATLAB
+## 4. Načtení dat (kap. 11.1.1)
 
 Soubor `sys_data.csv` dej do stejné složky jako `nacti_data.m` a spusť skript.
-Načte data, převede časové značky na sekundy, vykreslí průběh a připraví
-proměnnou `data` typu `iddata`.
+Nahrazuje ruční import přes *Home → Import Data*: načte CSV, převede časové
+značky z FILETIME na sekundy, rozdělí sloupce na kanály a vykreslí průběh.
 
-Pak kap. 11.1.2:
+Dělá navíc jednu věc, kterou skripta výslovně vyžadují a při ručním importu
+na ni snadno zapomeneš — **nulové počáteční podmínky**:
+
+> „Chystáme se dále identifikovat přenos systému, který je definovaný pro
+> nulové počáteční podmínky. Je tedy třeba zajistit to, aby oba průběhy
+> (vstupní i výstupní signál) splňovaly podmínku f(0) = 0."
+
+Od obou signálů se proto odečte jejich výchozí hodnota. Bez toho vyjde
+zesílení soustavy špatně.
+
+Výsledkem je proměnná **`sysdata`** — první sloupec vstup, druhý výstup,
+přesně jak to očekává okno System Identification ve skriptech.
+
+## 5. Identifikace (kap. 11.1.2)
 
 ```matlab
-systemIdentification        % Import data -> Data object -> data
+systemIdentification
 ```
 
-Zkus odhadnout *Transfer Function Model* nejdřív s jedním pólem, pak se dvěma,
-a porovnej *Best Fits*. Ohřev kapaliny bývá dobře popsaný setrvačným článkem
-prvního řádu s dopravním zpožděním.
+1. *Import data → Time domain data*
+2. **Input:** `sysdata(:,1)`, **Output:** `sysdata(:,2)`,
+   **Starting time:** `0`, **Sample time:** hodnota `Ts`, kterou skript vypsal
+   (skripta počítají se 100 ms, tedy `0.1`)
+3. *Estimate → Transfer Function Models*
+4. Počet pólů a nul podle tvaru charakteristiky, model **Continuous-time**
+5. Záložka *Estimation Options*: **Initial condition = Zero**, metoda nech *IV*
+6. *Estimate*, pak *Model output* — ukáže **Best fit** v procentech.
+   Skripta mají jako příklad 99,74 %; pod ~80 % zkus jiný počet pólů.
+7. Model přetáhni do *To Workspace*
 
-Kap. 11.1.3 — návrh:
+Kdo nechce klikat, totéž příkazem: `sys = tfest(data, 1, 0, NaN)`
+a kontrola přes `compare(data, sys)`. Je to stejný algoritmus, jen bez GUI —
+do zprávy se ale hodí obrázek *Model output* s hodnotou Best fit.
 
-```matlab
-pidTuner(sys, 'PI')         % sys = model vyexportovaný z identifikace
-```
+> **Na tomhle počítači System Identification Toolbox chybí.** Ověřeno v obou
+> instalacích (R2023a i R2025b) — `systemIdentification`, `ident`, `tfest`
+> ani `iddata` nejsou k dispozici. Control System Toolbox a Simulink tam
+> naopak jsou, takže krok 6 funguje.
+>
+> Dvě možnosti:
+>
+> 1. **Doinstalovat** — *Home → Add-Ons → Get Add-Ons → System Identification
+>    Toolbox*. Ve školní licenci bývá zahrnutý.
+> 2. **Použít záložní odhad.** `nacti_data.m` spočítá model přímo
+>    z přechodové charakteristiky klasickou metodou — zesílení jako poměr
+>    ustálených změn, časová konstanta jako doba do 63,2 % změny — a uloží ho
+>    do proměnné `sys_odhad`. Žádný toolbox navíc nepotřebuje a pro soustavu
+>    prvního řádu je to plnohodnotný vstup pro návrh.
+>
+> Druhá cesta je navíc přesně to, co skripta chtějí vyčíst z charakteristiky
+> ručně („typ soustavy, zesílení soustavy, přibližně určit řád systému"),
+> jen spočítané místo odhadnuté z obrázku.
+>
+> Ověřeno na umělých datech se známým modelem (K = 0,8, τ = 300 s):
+> skript vrátil K = 0,783 a τ = 289 s. Odchylka vzniká tím, že záznam
+> trval jen čtyři časové konstanty — čím déle měříš, tím přesnější to je,
+> a skript na krátký záznam sám upozorní.
 
-Posuvníky *Response time* a *Transient Behavior*, pak *Update block*.
-Derivační složku nech vypnutou — komentář v kódu správně říká, že čidlo
+## 6. Návrh regulátoru (kap. 11.1.3)
+
+Skripta vedou návrh **v Simulinku**, ne z příkazové řádky:
+
+1. Sestav standardní regulační smyčku: identifikovaný model jako soustava,
+   blok **PID Controller** (*Continuous*) jako regulátor
+2. Přidej blok **Saturation** (*Discontinuities*) a nastav meze **0 a 100** —
+   akční zásah je omezený a návrh to musí respektovat
+3. Dvojklik na PID Controller → typ **PI**, forma **Ideal**
+4. Záložka *PID Advanced*: *Limit output* na stejné meze a *Anti-windup*
+   metodu (např. **Clamping**)
+5. Záložka *Main* → **Tune** → posuvníky *Response time* a *Transient
+   Behavior* → **Update block**
+
+Formu **Ideal** vybírají skripta proto, že jí odpovídá tvar PID v PLC.
+V textu je sice napsané „PLC Simatic" (skripta vznikla pro Siemens), ale pro
+`FB_CTRL_PID` v TwinCATu to platí úplně stejně — je to standardní tvar
+s časovými konstantami.
+
+Derivační složku nech vypnutou. Komentář v kódu to zdůvodňuje správně: čidlo
 teploty je zašuměné a D složka by šum zesilovala.
 
-## 5. Přenos parametrů zpět do PLC
+## 7. Přenos parametrů zpět do PLC
 
-MATLAB dává PID v paralelním tvaru (`Kp`, `Ki`, `Kd`), ale `FB_CTRL_PID`
-v TwinCATu chce **standardní tvar** s časovými konstantami. Převod:
+`FB_CTRL_PID` chce standardní tvar s časovými konstantami. Co opsat závisí na
+tom, jakou formu jsi v PID bloku zvolil:
+
+**Forma Ideal** (doporučená, vedou ji skripta) — blok ukazuje `P`, `I`, `D`
+v zápisu `P·(1 + I/s + D·s)`:
+
+```
+fKp = P
+tTn = 1 / I          [s]
+tTv = D              [s]
+```
+
+**Forma Parallel** nebo výstup příkazu `pidtune` — zápis `Kp + Ki/s + Kd·s`:
 
 ```
 fKp = Kp
-tTn = Kp / Ki        [s]   integrační časová konstanta
-tTv = Kd / Kp        [s]   derivační časová konstanta
+tTn = Kp / Ki        [s]
+tTv = Kd / Kp        [s]
 ```
 
 Do `POUs/Heater.TcPOU` se pak zapíše například:
@@ -172,7 +257,7 @@ pidParameters.tTv := T#0S;
 > jak chceš; *No* nechá barvy kanálů tak, jak jsou nastavené. Zaškrtnutím
 > *Remember my answer and don't ask again* se ptát přestane.
 
-## 6. Ověření
+## 8. Ověření
 
 Přepni ohřev zpět do automatu, zadej žádanou teplotu a natoč stejný graf znovu.
 Do technické zprávy patří obojí — průběh s původními a s novými parametry.

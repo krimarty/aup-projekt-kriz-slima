@@ -72,16 +72,17 @@ grid on; xlabel('cas [s]'); ylabel('hodnota');
 legend(nazvy, 'Location', 'best');
 title('Zaznam z TwinCAT Scope');
 
-%% 5) Priprava pro System Identification Toolbox
+%% 5) Volba vstupniho a vystupniho signalu
 %  u = akcni velicina (vstup soustavy), y = regulovana velicina (vystup).
 %
 %  POZOR na to, co jsi vlastne menil:
 %   - merenim v RUCNIM rezimu pri pevnem topnem vykonu dostanes odezvu
 %     SAMOTNE SOUSTAVY (otevrena smycka) - z te se identifikuje spravne.
 %     Pak je u = topny vykon [%], y = skutecna teplota.
-%   - merenim se zapnutym PID merit UZAVRENOU SMYCKU; identifikace z ni
+%   - merenim se zapnutym PID meris UZAVRENOU SMYCKU; identifikace z ni
 %     popisuje regulator i soustavu dohromady a pro navrh se nehodi.
 %     Pak je u = zadana teplota, y = skutecna teplota.
+%     Tuhle variantu vedou skripta, protoze exportuji jen obe teploty.
 
 if pocet_kanalu >= 3
     u = y(:, 3);        % topny vykon - otevrena smycka
@@ -95,15 +96,111 @@ else
 end
 vystup = y(:, 2);       % skutecna teplota
 
-data = iddata(vystup, u, Ts);
-data.InputName  = vstup;
-data.OutputName = 'Skutecna teplota [°C]';
-data.TimeUnit   = 'seconds';
+%% 6) Nulove pocatecni podminky
+%  Kap. 11.1.1: "Chystame se dale identifikovat prenos systemu, ktery je
+%  definovany pro nulove pocatecni podminky. Je tedy treba zajistit to, aby
+%  oba prubehy (vstupni i vystupni signal) splnovaly podminku f(0) = 0."
+%
+%  Prakticky: od obou signalu se odecte jejich vychozi hodnota, takze skok
+%  zacina z nuly. Bez toho identifikace spocita prenos, ktery sedi na
+%  posunuta data, a zesileni soustavy vyjde spatne.
+u0 = mean(u(1:max(1, round(0.02 * numel(u)))));      % prumer z prvnich 2 % zaznamu
+y0 = mean(vystup(1:max(1, round(0.02 * numel(vystup)))));
+u = u - u0;
+vystup = vystup - y0;
+fprintf('Odecteny pocatecni podminky: u0 = %.3f, y0 = %.3f\n', u0, y0);
 
-fprintf('\nPripraveno: promenna "data" (iddata).\n');
-fprintf('Dalsi krok - kap. 11.1.2:  systemIdentification\n');
-fprintf('  Import data -> Data object -> data\n');
-fprintf('  Estimate -> Transfer Function Models (zkus 1 pol bez nuly,\n');
-fprintf('  pak 2 poly; sleduj Best Fits v pravem dolnim rohu)\n');
-fprintf('\nKap. 11.1.3 - navrh regulatoru:  pidTuner(sys, ''PI'')\n');
-fprintf('  kde sys je model vyexportovany z identifikace do Workspace.\n');
+%% 7) Dva zpusoby, jak pokracovat
+%  a) PRES GUI, presne podle skript (kap. 11.1.2):
+%     promenna sysdata ma prvni sloupec vstup a druhy vystup, takze
+%     v okne System Identification se zadava doslova to, co je ve skriptech:
+%        Input:         sysdata(:,1)
+%        Output:        sysdata(:,2)
+%        Starting time: 0
+%        Sample time:   hodnota Ts vypsana vyse
+sysdata = [u vystup];
+
+figure('Name', 'Data pro identifikaci (nulove PP)', 'Color', 'w');
+plot(t, sysdata, 'LineWidth', 1.2);
+grid on; xlabel('cas [s]'); ylabel('odchylka od vychoziho stavu');
+legend({vstup, 'Skutecna teplota [°C]'}, 'Location', 'best');
+title('Vstup a vystup po odecteni pocatecnich podminek');
+
+%  b) PRIMO PRIKAZEM - vyzaduje System Identification Toolbox
+maIdent = ~isempty(ver('ident'));
+if maIdent
+    data = iddata(vystup, u, Ts);
+    data.InputName  = vstup;
+    data.OutputName = 'Skutecna teplota [°C]';
+    data.TimeUnit   = 'seconds';
+end
+
+%% 8) Zalozni odhad modelu primo z prechodove charakteristiky
+%  Klasicka metoda, ktera nepotrebuje zadny toolbox navic:
+%     zesileni     K   = zmena vystupu / zmena vstupu v ustalenem stavu
+%     casova konst tau = doba, za kterou vystup dosahne 63,2 % sve zmeny
+%  Odpovida tomu, co skripta chteji vycist z charakteristiky rucne
+%  (typ soustavy, zesileni, rad). Pro soustavu 1. radu je to dostacujici
+%  a vysledek jde rovnou pouzit pro navrh regulatoru.
+
+nkon = max(1, round(0.02 * numel(u)));
+du = mean(u(end-nkon+1:end))      - mean(u(1:nkon));
+dy = mean(vystup(end-nkon+1:end)) - mean(vystup(1:nkon));
+
+[~, i_skok] = max(abs(diff(u)));
+y_cil = vystup(i_skok) + 0.632 * dy;
+if dy >= 0
+    i_tau = find(vystup >= y_cil, 1, 'first');
+else
+    i_tau = find(vystup <= y_cil, 1, 'first');
+end
+
+if abs(du) < eps || isempty(i_tau)
+    warning('Ve zaznamu nenasel skok vstupu - zalozni odhad nelze spocitat.');
+    sys_odhad = [];
+else
+    Kss = dy / du;
+    tau = t(i_tau) - t(i_skok);
+    sys_odhad = tf(Kss, [tau 1]);
+
+    fprintf('\n--- Odhad z prechodove charakteristiky ---\n');
+    fprintf('skok vstupu   : %+.2f\n', du);
+    fprintf('zmena vystupu : %+.2f\n', dy);
+    fprintf('zesileni K    : %.4f\n', Kss);
+    fprintf('casova konst. : %.1f s\n', tau);
+    if t(end) - t(i_skok) < 4 * tau
+        warning(['Zaznam je kratsi nez 4 casove konstanty (%.0f s). ' ...
+                 'Zesileni bude podhodnocene - prodluz mereni.'], 4 * tau);
+    end
+end
+
+%% 9) Co dal
+fprintf('\nPripraveno:\n');
+fprintf('  sysdata     matice [vstup vystup] pro okno System Identification\n');
+if maIdent
+    fprintf('  data        objekt iddata pro prikaz tfest\n');
+end
+if ~isempty(sys_odhad)
+    fprintf('  sys_odhad   prenos odhadnuty z charakteristiky\n');
+end
+
+fprintf('\nKap. 11.1.2 - identifikace:\n');
+if maIdent
+    fprintf('  systemIdentification\n');
+    fprintf('    Import data -> Time domain data\n');
+    fprintf('    Input sysdata(:,1), Output sysdata(:,2), Starting time 0, Sample time %.3f\n', Ts);
+    fprintf('    Estimate -> Transfer Function Models, Continuous-time\n');
+    fprintf('    Estimation Options -> Initial condition: Zero, metoda IV\n');
+    fprintf('    pocet polu a nul podle tvaru charakteristiky, pak Estimate\n');
+    fprintf('    uspesnost overit pres Model output (Best fit)\n');
+    fprintf('  nebo primo:  sys = tfest(data, 1, 0, NaN)\n');
+else
+    fprintf('  POZOR: System Identification Toolbox NENI nainstalovany,\n');
+    fprintf('  takze systemIdentification ani tfest nefunguji. Bud ho doinstaluj\n');
+    fprintf('  (Home -> Add-Ons -> Get Add-Ons), nebo pouzij sys_odhad vyse -\n');
+    fprintf('  ten je spocitany primo z charakteristiky a toolbox nepotrebuje.\n');
+end
+
+fprintf('\nKap. 11.1.3 - navrh: smycka v Simulinku (model + PID Controller +\n');
+fprintf('  Saturation 0..100), v PID bloku forma Ideal, pak Tune.\n');
+fprintf('  Rychlejsi varianta:  C = pidtune(sys_odhad, ''PI'')\n');
