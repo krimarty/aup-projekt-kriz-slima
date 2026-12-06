@@ -53,16 +53,46 @@ Ts = median(diff(t));
 fprintf('Vzorkovaci perioda: %.3f s   delka zaznamu: %.1f s (%.1f min)\n', ...
         Ts, t(end), t(end) / 60);
 
-%% 3) Pojmenovani kanalu
-%  Poradi odpovida poradi kanalu v grafu Scope, ze ktereho se exportovalo.
-%  Uprav podle toho, co jsi skutecne exportoval.
-if pocet_kanalu == 2
-    nazvy = {'Zadana teplota [°C]', 'Skutecna teplota [°C]'};
-elseif pocet_kanalu == 3
-    nazvy = {'Zadana teplota [°C]', 'Skutecna teplota [°C]', 'Topny vykon [%]'};
-else
-    nazvy = arrayfun(@(k) sprintf('Kanal %d', k), 1:pocet_kanalu, ...
-                     'UniformOutput', false);
+%% 3) Rozpoznani kanalu
+%  Scope exportuje kanaly v poradi, v jakem jsou v grafu, a to nemusi
+%  odpovidat poradi, ve kterem jsme je zakladali (ve strome se radi
+%  abecedne). Misto hadani se kanaly rozpoznaji podle toho, jak se chovaji:
+%     skutecna teplota - meni se temer v kazdem vzorku (spojity, zasumeny)
+%     topny vykon      - skokovy: dlouho konstantni, jednou se zmeni
+%     zadana teplota   - po celou dobu mereni konstantni
+%
+%  Kdyby to urcilo spatne, vypln poradi rucne, napr. poradi = [2 1 3]:
+%     poradi(1) = zadana, poradi(2) = skutecna, poradi(3) = vykon
+poradi = [];
+
+rozsah = max(y, [], 1) - min(y, [], 1);
+zmeny  = mean(abs(diff(y, 1, 1)) > 1e-6, 1);       % jak casto se signal meni
+
+if isempty(poradi)
+    [~, i_skut] = max(zmeny);                      % nejvic zmen = merena teplota
+    zbytek = setdiff(1:pocet_kanalu, i_skut);
+
+    if pocet_kanalu >= 3
+        [~, kam] = max(rozsah(zbytek));            % ze zbylych se vykon meni, zadana ne
+        i_vykon  = zbytek(kam);
+        i_zadana = zbytek(zbytek ~= i_vykon);
+        poradi   = [i_zadana(1), i_skut, i_vykon];
+    else
+        poradi = [zbytek(1), i_skut];
+    end
+end
+
+popisky = {'Zadana teplota [°C]', 'Skutecna teplota [°C]', 'Topny vykon [%]'};
+nazvy = arrayfun(@(k) sprintf('Kanal %d', k), 1:pocet_kanalu, ...
+                 'UniformOutput', false);
+for k = 1:numel(poradi)
+    nazvy{poradi(k)} = popisky{k};
+end
+
+fprintf('Rozpoznane kanaly (sloupec -> signal):\n');
+for k = 1:numel(poradi)
+    fprintf('   sloupec %d -> %s   (rozsah %.2f, zmeny %.0f %% vzorku)\n', ...
+            poradi(k), popisky{k}, rozsah(poradi(k)), 100 * zmeny(poradi(k)));
 end
 
 %% 4) Kontrolni vykresleni
@@ -84,17 +114,17 @@ title('Zaznam z TwinCAT Scope');
 %     Pak je u = zadana teplota, y = skutecna teplota.
 %     Tuhle variantu vedou skripta, protoze exportuji jen obe teploty.
 
-if pocet_kanalu >= 3
-    u = y(:, 3);        % topny vykon - otevrena smycka
+if numel(poradi) >= 3
+    u = y(:, poradi(3));        % topny vykon - otevrena smycka
     vstup = 'Topny vykon [%]';
 else
-    u = y(:, 1);        % zadana teplota - uzavrena smycka
+    u = y(:, poradi(1));        % zadana teplota - uzavrena smycka
     vstup = 'Zadana teplota [°C]';
     warning(['Mas jen 2 kanaly, takze identifikujes uzavrenou smycku. ' ...
              'Pro poradny model zmer odezvu v rucnim rezimu ' ...
              'a exportuj i kanal Topny vykon.']);
 end
-vystup = y(:, 2);       % skutecna teplota
+vystup = y(:, poradi(2));       % skutecna teplota
 
 %% 6) Nulove pocatecni podminky
 %  Kap. 11.1.1: "Chystame se dale identifikovat prenos systemu, ktery je
