@@ -20285,7 +20285,7 @@
                   <v>OnMouseClick</v>
                   <a cet="ToggleVarInputAction">
                     <o>
-                      <v n="ToggleVariable">"Test.bStart"</v>
+                      <v n="ToggleVariable">"BatchSequencer.bStart"</v>
                       <n n="Error" />
                     </o>
                   </a>
@@ -20460,7 +20460,7 @@
                   <v>OnMouseClick</v>
                   <a cet="ToggleVarInputAction">
                     <o>
-                      <v n="ToggleVariable">"Test.bStop"</v>
+                      <v n="ToggleVariable">"BatchSequencer.bStop"</v>
                       <n n="Error" />
                     </o>
                   </a>
@@ -20635,7 +20635,7 @@
                   <v>OnMouseClick</v>
                   <a cet="ToggleVarInputAction">
                     <o>
-                      <v n="ToggleVariable">"Test.bCyclic"</v>
+                      <v n="ToggleVariable">"BatchSequencer.bCyclic"</v>
                       <n n="Error" />
                     </o>
                   </a>
@@ -20719,7 +20719,7 @@
                     </o>
                     <o>
                       <v n="Id">743958181L</v>
-                      <v n="Value">"Test.bCyclic"</v>
+                      <v n="Value">"BatchSequencer.bCyclic"</v>
                     </o>
                     <o>
                       <v n="Id">2597686782L</v>

@@ -11,7 +11,7 @@
       <Name>Main_Batch</Name>
     </PouCall>
     <PouCall>
-      <Name>Test</Name>
+      <Name>BatchSequencer</Name>
     </PouCall>
     <TaskFBGuid>{5eebdd6d-4e52-4986-8322-568bf1f8cdb2}</TaskFBGuid>
     <Fb_init>{25bd93a4-1892-4183-b597-0ed6f781bc94}</Fb_init>

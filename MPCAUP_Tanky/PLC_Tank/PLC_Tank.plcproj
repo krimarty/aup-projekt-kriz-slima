@@ -112,7 +112,7 @@
     <Compile Include="POUs\Mixing.TcPOU">
       <SubType>Code</SubType>
     </Compile>
-    <Compile Include="POUs\Test.TcPOU">
+    <Compile Include="POUs\BatchSequencer.TcPOU">
       <SubType>Code</SubType>
     </Compile>
     <Compile Include="POUs\Valve_2DO.TcPOU">

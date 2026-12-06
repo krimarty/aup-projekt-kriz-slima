@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <TcPlcObject Version="1.1.0.1" ProductVersion="3.1.4024.16">
-  <POU Name="Test" Id="{b48fe353-a43c-460a-bd31-5cbc20fa1301}" SpecialFunc="None">
-    <Declaration><![CDATA[ PROGRAM Test
+  <POU Name="BatchSequencer" Id="{b48fe353-a43c-460a-bd31-5cbc20fa1301}" SpecialFunc="None">
+    <Declaration><![CDATA[ PROGRAM BatchSequencer
 VAR
 	// Automaticka sekvence varky: plneni -> ohrev (s michanim) -> domichani -> vypousteni (s michanim)
 	// Ovladani online: bStart := TRUE (spusti), bStop := TRUE (zastavi vse), bCyclic := TRUE (opakovat porad dokola)
@@ -97,7 +97,7 @@ CASE State OF
 END_CASE
 ]]></ST>
     </Implementation>
-    <LineIds Name="Test">
+    <LineIds Name="BatchSequencer">
       <LineId Id="3" Count="74" />
       <LineId Id="2" Count="0" />
     </LineIds>
