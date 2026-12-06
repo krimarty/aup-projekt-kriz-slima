@@ -115,7 +115,7 @@ IF NOT ioHeatStruct.State.EnableOut THEN
 ELSIF ioHeatStruct.State.ManCtrl THEN
     ioHeatStruct.State.HeatingOut := LIMIT(0.0, ioHeatStruct.ParamHeatingPowerManual, 100.0);
 ELSE
-    ioHeatStruct.State.HeatingOut := ioHeatStruct.PID.fOut;
+    ioHeatStruct.State.HeatingOut := LREAL_TO_REAL(ioHeatStruct.PID.fOut); //FB_CTRL_PID pocita v LREAL, struktura je v REAL
 END_IF;
 
 ioHeatStruct.State.HeatingPower := ioHeatStruct.State.HeatingOut;
