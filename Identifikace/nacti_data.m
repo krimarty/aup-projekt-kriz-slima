@@ -9,13 +9,15 @@
 %     Header configuration: None
 %     Parametry exportu:  Cull Timestamp
 %
-%  Takovy soubor ma pro KAZDY kanal dva sloupce - casovou znacku a hodnotu:
-%     133758861805030000;0;133758861805030000;0
-%     \_____ kanal 1 _____/ \_____ kanal 2 _____/
+%  Pozn.: volba "Cull Timestamp" ze skript se v novejsim pruvodci jmenuje
+%  jinak - odpovida ji skupina Timelines nastavena na All.
 %
-%  Casova znacka je LDAP/FILETIME, tedy pocet 100ns intervalu od 1.1.1601.
-%  Prevod na sekundy je proto nasobeni 1e-7; nas zajima jen cas od zacatku
-%  zaznamu, takze se prvni vzorek odecte a absolutni datum resit nemusime.
+%  Takovy soubor ma pro KAZDY kanal dva sloupce - casovou znacku a hodnotu:
+%     0;1.61393225;0;1;0;1
+%     100;1.59526908;100;1;100;1
+%     \__ kanal 1 __/ \_ k2 _/ \_ k3 _/
+%
+%  Format casu resi sekce 2 - zvlada obe varianty, ktere Scope zapisuje.
 
 clear; clc; close all;
 
@@ -46,12 +48,32 @@ fprintf('Nacteno %d vzorku, %d kanalu.\n', size(M, 1), pocet_kanalu);
 %% 2) Prevod casu a rozdeleni na kanaly
 %  Kazdy kanal ma vlastni casovou osu, ale Scope je vzorkuje spolecne,
 %  takze se lisi nanejvys o zlomek periody. Pro dalsi praci staci prvni.
-t = (M(:, 1) - M(1, 1)) * 1e-7;        % [s] od zacatku zaznamu
+%
+%  Scope umi zapsat cas dvema zpusoby podle volby Full Timestamp
+%  v pruvodci exportem:
+%     zapnuta  - absolutni LDAP/FILETIME, pocet 100ns intervalu od r. 1601
+%                (133758861805030000; takhle to maji skripta)
+%     vypnuta  - relativni cas od zacatku zaznamu v milisekundach
+%                (0, 100, 200, 300 ...)
+%  Rozlisi se podle velikosti cisla - FILETIME je radove 10^17.
+ts = M(:, 1);
+if max(ts) > 1e15
+    t = (ts - ts(1)) * 1e-7;
+    format_casu = 'absolutni FILETIME (100 ns)';
+else
+    t = (ts - ts(1)) * 1e-3;
+    format_casu = 'relativni cas v ms';
+end
 y = M(:, 2:2:end);                     % hodnoty vsech kanalu
 
 Ts = median(diff(t));
+fprintf('Format casu: %s\n', format_casu);
 fprintf('Vzorkovaci perioda: %.3f s   delka zaznamu: %.1f s (%.1f min)\n', ...
         Ts, t(end), t(end) / 60);
+if Ts <= 0 || Ts > 60
+    warning(['Vzorkovaci perioda %.4g s vypada nesmyslne. Zkontroluj, ' ...
+             'jestli prvni sloupec CSV opravdu obsahuje cas.'], Ts);
+end
 
 %% 3) Rozpoznani kanalu
 %  Scope exportuje kanaly v poradi, v jakem jsou v grafu, a to nemusi

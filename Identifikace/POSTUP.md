@@ -113,13 +113,20 @@ Postup:
 | volba | hodnota |
 |---|---|
 | formát | Character Separated Values |
-| kanály | teploty **a topný výkon** |
+| kanály | **Zadana teplota, Skutecna teplota, Topny vykon** |
 | časová perioda | ponechat doporučenou (uloží se celý záznam) |
-| parametry exportu | Cull Timestamp |
+| Timelines | **All** |
+| Include EOF-Tag | **odškrtnout** |
+| Full Timestamp | nechat odškrtnuté |
+| Scale values before export | nechat odškrtnuté |
 | CSV-Separator | Semicolon |
 | Decimal mark | Point |
 | Header configuration | None |
 | název | `sys_data.csv` |
+
+> Skripta na téhle stránce uvádějí volbu **Cull Timestamp**. V novější verzi
+> průvodce se tak nejmenuje — odpovídá jí skupina **Timelines** nastavená na
+> **All**, tedy „každý kanál dostane vlastní sloupec s časem".
 
 Skripta exportují jen obě teploty. **Exportuj i topný výkon** — bez něj nemáš
 vstupní signál soustavy a zůstane ti jen uzavřená smyčka.
@@ -127,11 +134,16 @@ vstupní signál soustavy a zůstane ti jen uzavřená smyčka.
 Výsledek vypadá takhle, pro každý kanál dvojice sloupců čas a hodnota:
 
 ```
-133758861805030000;0;133758861805030000;0
-133758861806030000;0;133758861806030000;0
+0;60;0;22.0431;0;0.0
+100;60;100;22.0455;100;0.0
+200;60;200;22.0448;200;0.0
 ```
 
-Časová značka je LDAP/FILETIME, tedy počet 100 ns intervalů od roku 1601.
+Časová značka je **relativní čas od začátku záznamu v milisekundách** —
+0, 100, 200 odpovídá vzorkování po 100 ms. Kdyby byl zapnutý *Full
+Timestamp*, byl by místo toho absolutní LDAP/FILETIME (počet 100 ns
+intervalů od roku 1601, číslo řádu 10¹⁷), jak to mají ve skriptech.
+`nacti_data.m` pozná obojí a napíše, co načetl.
 
 ## 4. Načtení dat (kap. 11.1.1)
 
