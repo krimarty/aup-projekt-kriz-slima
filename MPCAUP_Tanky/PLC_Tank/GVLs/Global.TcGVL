@@ -3,6 +3,8 @@
   <GVL Name="Global" Id="{333ab731-f1f8-4c18-9703-80341d0d7a94}">
     <Declaration><![CDATA[{attribute 'qualified_only'}
 VAR_GLOBAL
+	{attribute 'OPC.UA.DA' := '1'}
+	{attribute 'OPC.UA.DA.StructuredType' := '1'}
 	Tank1 : TTank;
 	
 
