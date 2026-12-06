@@ -124,6 +124,18 @@ Postup:
 | Header configuration | None |
 | název | `sys_data.csv` |
 
+> **Pozor na stránku „Select channels".** Má dva sloupce: vlevo **Excluded**,
+> vpravo **Included** — a exportuje se ten **pravý**. Je snadné to pochopit
+> obráceně a vyexportovat přesně ty kanály, které nechceš.
+>
+> Spolehlivý postup: **Exclude all**, pak v levém sloupci kliknout na řádek
+> **Identifikace ohrevu** (vezme celý graf) a dát **Include selected**.
+> Vpravo pak musí stát *Skutecna teplota*, *Zadana teplota*, *Topny vykon*.
+>
+> Ještě než export spustíš, ulož si samotný záznam: **File → Save As**, typ
+> `.svdx`. Scope ho jinak drží jen v paměti a po zavření okna je nenávratně
+> pryč — měření by se muselo opakovat.
+
 > Skripta na téhle stránce uvádějí volbu **Cull Timestamp**. V novější verzi
 > průvodce se tak nejmenuje — odpovídá jí skupina **Timelines** nastavená na
 > **All**, tedy „každý kanál dostane vlastní sloupec s časem".
@@ -131,12 +143,13 @@ Postup:
 Skripta exportují jen obě teploty. **Exportuj i topný výkon** — bez něj nemáš
 vstupní signál soustavy a zůstane ti jen uzavřená smyčka.
 
-Výsledek vypadá takhle, pro každý kanál dvojice sloupců čas a hodnota:
+Výsledek vypadá takhle — pro každý kanál dvojice sloupců čas a hodnota,
+v pořadí *Skutecna teplota*, *Zadana teplota*, *Topny vykon*:
 
 ```
-0;60;0;22.0431;0;0.0
-100;60;100;22.0455;100;0.0
-200;60;200;22.0448;200;0.0
+0;25.0434036;0;0;0;0
+100;25.0868053;100;0;100;0
+200;25.0868053;200;0;200;0
 ```
 
 Časová značka je **relativní čas od začátku záznamu v milisekundách** —
@@ -274,3 +287,79 @@ pidParameters.tTv := T#0S;
 Přepni ohřev zpět do automatu, zadej žádanou teplotu a natoč stejný graf znovu.
 Do technické zprávy patří obojí — průběh s původními a s novými parametry.
 To je přesně to, co znamená „optimalizace regulačního děje".
+
+## 9. Výsledek měření (6. 12. 2026)
+
+Ohřev z klidu v ručním režimu, skok topného výkonu 0 na 60 % v čase 97,1 s,
+vzorkování 100 ms, celkem 227,7 s. Měření se zastavilo při 93,4 °C, tedy
+před ustálením — teplota mířila na hlídaných 95 °C.
+
+Model proložený celou odezvou metodou nejmenších čtverců:
+
+```
+         1,515 · exp(-3,2 s)
+G(s) = -----------------------
+              90,4 s + 1
+```
+
+| veličina | hodnota |
+|---|---|
+| zesílení K | 1,515 °C na procento výkonu |
+| časová konstanta tau | 90,4 s |
+| dopravní zpoždění L | 3,2 s |
+| klidová teplota při nulovém výkonu | 24,7 °C |
+| odchylka proložení | 0,314 °C |
+| šum čidla před skokem | 0,296 °C |
+
+Odchylka proložení je na úrovni šumu čidla, takže první řád s malým
+zpožděním odezvu vystihuje a vyšší řád by nepřidal nic měřitelného.
+
+Záznam pokrývá jen 1,45 časové konstanty a teplota stihla 75 % své konečné
+změny. **Pravidlo 63,2 % by z něj dalo K = 1,14 a tau = 60,8 s**, tedy o 25
+a 33 % míň. Proto `nacti_data.m` místo něj prokládá celou odezvu — ustálenou
+hodnotu dopočítá z tvaru křivky a krátký záznam mu nevadí. Pravidlo se
+dopočítá taky, ale jen jako kontrola.
+
+### Pracovní bod
+
+| žádaná teplota | potřebný výkon |
+|---|---|
+| 50 °C | 17 % |
+| 60 °C | 23 % |
+| 70 °C | 30 % |
+| 80 °C | 36 % |
+
+Při trvalých 100 % by se teplota ustálila na 176 °C. To je samozřejmě jen
+matematika modelu, ne fyzika — ale vysvětluje to, proč se měření při 60 %
+rozběhlo k 95 °C a muselo se zastavit.
+
+### Návrh PI
+
+Lambda (IMC) ladění, kde lambda je požadovaná časová konstanta uzavřené
+smyčky: `Kp = tau / (K · (lambda + L))`, `Tn = tau`.
+
+| lambda | Kp | Tn | překmit | doba ustálení |
+|---|---|---|---|---|
+| 60 s | 0,94 | 90 s | 0 % | 239 s |
+| 45 s | 1,23 | 90 s | 0 % | 180 s |
+| **30 s** | **1,79** | **90 s** | **0 %** | **121 s** |
+
+`pidtune` dává Kp = 0,76 a Tn = 35 s, ale s 13 % překmitu a ustálením za
+268 s — ve všech třech ohledech horší. Doporučená je proto poslední řádka
+tabulky.
+
+Do [Heater.TcPOU](../MPCAUP_Tanky/PLC_Tank/POUs/Heater.TcPOU):
+
+```iecst
+pidParameters.fKp := 1.8;
+pidParameters.tTn := T#90S;
+pidParameters.tTv := T#0S;
+```
+
+Původní hodnoty byly `fKp := 10` a `tTn := T#20S` — zhruba pětkrát větší
+zesílení a čtyřikrát rychlejší integrace, než soustava snese. Odpovídá to
+i komentáři v kódu, že „rychlejší I kmitá".
+
+D složka zůstává vypnutá: šum čidla má směrodatnou odchylku 0,296 °C a
+derivace by ho pustila rovnou na akční veličinu.
+

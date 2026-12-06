@@ -187,56 +187,189 @@ if maIdent
     data.TimeUnit   = 'seconds';
 end
 
-%% 8) Zalozni odhad modelu primo z prechodove charakteristiky
-%  Klasicka metoda, ktera nepotrebuje zadny toolbox navic:
-%     zesileni     K   = zmena vystupu / zmena vstupu v ustalenem stavu
-%     casova konst tau = doba, za kterou vystup dosahne 63,2 % sve zmeny
-%  Odpovida tomu, co skripta chteji vycist z charakteristiky rucne
-%  (typ soustavy, zesileni, rad). Pro soustavu 1. radu je to dostacujici
-%  a vysledek jde rovnou pouzit pro navrh regulatoru.
+%% 8) Model soustavy z prechodove charakteristiky
+%  Klasicke pravidlo "63,2 %" predpoklada, ze se vystup behem zaznamu USTALI.
+%  Kdyz se mereni zastavi driv - treba proto, ze teplota mirila na 95 °C,
+%  kde v Heater.TcPOU sepne ThresholdTimer - podhodnoti pravidlo zesileni
+%  i casovou konstantu o desitky procent.
+%
+%  Proto se tu cela odezva proklada modelem
+%
+%        G(s) = K * exp(-L*s) / (tau*s + 1)
+%
+%  metodou nejmensich ctvercu. Prolozeni funguje i na nedomerene odezve,
+%  protoze ustalenou hodnotu dopocita z tvaru krivky. Pravidlo 63,2 % se
+%  vypise uz jen jako kontrola.
+%
+%  Dopravni zpozdeni L je v modelu proto, ze skutecna odezva se na zacatku
+%  rozjizdi pomaleji nez cisty prvni rad - teplo musi projit do vody a k
+%  cidlu. Kdyz L vyjde skoro nulove, soustava zadne nema.
 
-nkon = max(1, round(0.02 * numel(u)));
-du = mean(u(end-nkon+1:end))      - mean(u(1:nkon));
-dy = mean(vystup(end-nkon+1:end)) - mean(vystup(1:nkon));
-
+maCST = ~isempty(ver('control'));
+nkon  = max(1, round(0.02 * numel(u)));
+du    = mean(u(end-nkon+1:end)) - mean(u(1:nkon));
 [~, i_skok] = max(abs(diff(u)));
-y_cil = vystup(i_skok) + 0.632 * dy;
-if dy >= 0
-    i_tau = find(vystup >= y_cil, 1, 'first');
-else
-    i_tau = find(vystup <= y_cil, 1, 'first');
-end
 
-if abs(du) < eps || isempty(i_tau)
-    warning('Ve zaznamu nenasel skok vstupu - zalozni odhad nelze spocitat.');
-    sys_odhad = [];
+sys_odhad = [];
+if abs(du) < eps || i_skok >= numel(u) - 10
+    warning(['Ve zaznamu neni pouzitelny skok vstupu - model nelze odhadnout. ' ...
+             'Zmer odezvu v rucnim rezimu: nech soustavu chvili v klidu, ' ...
+             'pak skokem nastav topny vykon.']);
 else
-    Kss = dy / du;
-    tau = t(i_tau) - t(i_skok);
-    sys_odhad = tf(Kss, [tau 1]);
+    tk     = t(i_skok:end) - t(i_skok);              % cas od skoku
+    y_pred = mean(vystup(1:max(1, i_skok - 1)));     % klidova hodnota pred skokem
+    yn     = (vystup(i_skok:end) - y_pred) / du;     % odezva na jednotkovy skok
 
-    fprintf('\n--- Odhad z prechodove charakteristiky ---\n');
-    fprintf('skok vstupu   : %+.2f\n', du);
-    fprintf('zmena vystupu : %+.2f\n', dy);
-    fprintf('zesileni K    : %.4f\n', Kss);
-    fprintf('casova konst. : %.1f s\n', tau);
-    if t(end) - t(i_skok) < 4 * tau
-        warning(['Zaznam je kratsi nez 4 casove konstanty (%.0f s). ' ...
-                 'Zesileni bude podhodnocene - prodluz mereni.'], 4 * tau);
+    % Pro pevne tau a L je model linearni v zesileni, takze se zesileni
+    % dopocita vzorcem a hleda se jen dvojice [tau L]: hrube po sekundach,
+    % pak jemne kolem nalezeneho L.
+    L_nej = 0; tau_nej = tk(end) / 3;
+    for faze = 1:2
+        if faze == 1
+            Lm = 0 : max(Ts, 1) : min(30, 0.25 * tk(end));
+        else
+            Lm = max(0, L_nej - max(Ts, 1)) : Ts : (L_nej + max(Ts, 1));
+        end
+        nej = Inf;
+        for L = Lm
+            [tau_z, e] = hledej_tau(tk, yn, L);
+            if e < nej
+                nej = e; L_nej = L; tau_nej = tau_z;
+            end
+        end
     end
+    tau = tau_nej;
+    L   = L_nej;
+    [~, Kss] = chyba(tk, yn, tau, L);
+
+    % kvalita prolozeni se posuzuje proti sumu mereni pred skokem
+    s = zeros(size(tk));
+    m = tk >= L;
+    s(m) = 1 - exp(-(tk(m) - L) / tau);
+    rez  = std((yn - Kss * s) * du);
+    sumv = std(vystup(1:max(2, i_skok - 1)));
+
+    % kontrolni vypocet starym pravidlem
+    dy_mer = mean(vystup(end-nkon+1:end)) - mean(vystup(1:nkon));
+    i_63 = find(sign(dy_mer) * (vystup - y_pred) >= ...
+                sign(dy_mer) * 0.632 * dy_mer, 1, 'first');
+
+    fprintf('\n--- Model soustavy ---\n');
+    fprintf('skok vstupu          : %+.1f   (v case %.1f s)\n', du, t(i_skok));
+    fprintf('zesileni K           : %.4f\n', Kss);
+    fprintf('casova konstanta tau : %.1f s\n', tau);
+    fprintf('dopravni zpozdeni L  : %.1f s\n', L);
+    fprintf('odchylka prolozeni   : %.3f   (sum mereni pred skokem %.3f)\n', rez, sumv);
+    fprintf('zaznam pokryva %.2f casove konstanty, vystup dosahl %.0f %% konecne zmeny\n', ...
+            tk(end) / tau, 100 * (vystup(end) - y_pred) / (Kss * du));
+    if ~isempty(i_63)
+        fprintf('kontrola pravidlem 63,2 %%: K = %.4f, tau = %.1f s', ...
+                dy_mer / du, t(i_63) - t(i_skok));
+        if tk(end) < 4 * tau
+            fprintf('   <-- podhodnoceno, zaznam neni ustaleny\n');
+        else
+            fprintf('\n');
+        end
+    end
+    if rez > 3 * sumv
+        warning(['Model se od dat lisi vic nez trojnasobek sumu mereni. ' ...
+                 'Soustava nejspis neni prvniho radu - podivej se na graf rezidui.']);
+    end
+
+    if maCST
+        if L > Ts
+            sys_odhad = tf(Kss, [tau 1], 'IODelay', L);
+        else
+            sys_odhad = tf(Kss, [tau 1]);
+        end
+    end
+
+    figure('Name', 'Prolozeni modelem', 'Color', 'w');
+    subplot(2, 1, 1);
+    plot(tk, yn * du + y_pred + y0, 'LineWidth', 1.2); hold on;
+    plot(tk, Kss * s * du + y_pred + y0, 'LineWidth', 1.5);
+    grid on; ylabel('teplota [°C]');
+    legend({'mereni', 'model'}, 'Location', 'best');
+    title(sprintf('G(s) = %.3f e^{-%.1f s} / (%.1f s + 1)', Kss, L, tau));
+    subplot(2, 1, 2);
+    plot(tk, (yn - Kss * s) * du, 'LineWidth', 1);
+    grid on; xlabel('cas od skoku [s]'); ylabel('rezidua [°C]');
 end
 
-%% 9) Co dal
+%% 9) Pracovni bod
+%  Zesileni K rika, o kolik °C stoupne ustalena teplota na kazde procento
+%  topneho vykonu. Z toho se spocita, kolik vykonu je potreba na danou
+%  teplotu - a jestli se pri nem soustava vejde pod hlidani 95 °C
+%  (ThresholdTimer v Heater.TcPOU).
+if ~isempty(sys_odhad) || exist('Kss', 'var')
+    fprintf('\n--- Pracovni bod ---\n');
+    fprintf('klidova teplota pri nulovem vykonu : %.1f °C\n', y0);
+    for cil = [50 60 70 80]
+        fprintf('  ustalenych %d °C potrebuje vykon %.0f %%\n', cil, (cil - y0) / Kss);
+    end
+    fprintf('pri trvalych 100 %% by se teplota ustalila na %.0f °C\n', y0 + 100 * Kss);
+end
+
+%% 10) Navrh PI regulatoru
+%  FB_CTRL_PID pocita ve tvaru
+%        u = Kp * ( e + 1/Tn * integral(e) + Tv * de/dt )
+%  zatimco MATLAB vraci paralelni tvar Kp + Ki/s + Kd*s. Prepocet:
+%        Tn = Kp / Ki        Tv = Kd / Kp
+%
+%  Lambda (IMC) ladeni pro PI na model K*exp(-L*s)/(tau*s+1):
+%        Kp = tau / (K * (lambda + L))        Tn = tau
+%  lambda je pozadovana casova konstanta uzavrene smycky; cim mensi, tim
+%  rychlejsi a kmitavejsi odezva. Bezpecna volba je tau/2 az tau/3.
+%
+%  D slozka zustava vypnuta (Tv = 0) - cidlo teploty je zasumene a derivace
+%  by sum pustila primo na akcni velicinu.
+if exist('Kss', 'var') && Kss ~= 0
+    fprintf('\n--- Navrh PI, parametry primo pro FB_CTRL_PID ---\n');
+    fprintf('%10s %8s %8s %6s %10s %11s\n', ...
+            'lambda [s]', 'Kp', 'Tn [s]', 'Tv [s]', 'prekmit', 'ustaleni');
+    for del = [1.5 2 3]
+        lam  = tau / del;
+        Kp_l = tau / (Kss * (lam + L));
+        if maCST && ~isempty(sys_odhad)
+            si = stepinfo(feedback(pid(Kp_l, Kp_l / tau) * sys_odhad, 1));
+            fprintf('%10.0f %8.2f %8.0f %6d %8.0f %% %9.0f s\n', ...
+                    lam, Kp_l, round(tau), 0, si.Overshoot, si.SettlingTime);
+        else
+            fprintf('%10.0f %8.2f %8.0f %6d\n', lam, Kp_l, round(tau), 0);
+        end
+    end
+
+    if maCST && ~isempty(sys_odhad)
+        C = pidtune(sys_odhad, 'PI');
+        fprintf('pidtune(sys_odhad, ''PI''):  Kp = %.2f   Tn = %.0f s\n', ...
+                C.Kp, C.Kp / C.Ki);
+        Tcl = feedback(C * sys_odhad, 1);
+        inf_ = stepinfo(Tcl);
+        fprintf('  uzavrena smycka: prekmit %.0f %%, doba ustaleni %.0f s\n', ...
+                inf_.Overshoot, inf_.SettlingTime);
+        figure('Name', 'Odezva uzavrene smycky', 'Color', 'w');
+        step(Tcl, 0 : Ts : 8 * tau); grid on;
+        title('Odezva navrzene smycky na skok zadane teploty');
+    end
+
+    fprintf('\nZ tabulky vybrany radek lambda = tau/3 vypada v Heater.TcPOU takto:\n');
+    lam = tau / 3;
+    fprintf('   pidParameters.fKp := %.1f;\n', tau / (Kss * (lam + L)));
+    fprintf('   pidParameters.tTn := T#%dS;\n', round(tau));
+    fprintf('   pidParameters.tTv := T#0S;\n');
+end
+
+%% 11) Co dal
 fprintf('\nPripraveno:\n');
 fprintf('  sysdata     matice [vstup vystup] pro okno System Identification\n');
 if maIdent
     fprintf('  data        objekt iddata pro prikaz tfest\n');
 end
 if ~isempty(sys_odhad)
-    fprintf('  sys_odhad   prenos odhadnuty z charakteristiky\n');
+    fprintf('  sys_odhad   prenos soustavy\n');
 end
 
-fprintf('\nKap. 11.1.2 - identifikace:\n');
+fprintf('\nKap. 11.1.2 - identifikace pres GUI:\n');
 if maIdent
     fprintf('  systemIdentification\n');
     fprintf('    Import data -> Time domain data\n');
@@ -247,12 +380,44 @@ if maIdent
     fprintf('    uspesnost overit pres Model output (Best fit)\n');
     fprintf('  nebo primo:  sys = tfest(data, 1, 0, NaN)\n');
 else
-    fprintf('  POZOR: System Identification Toolbox NENI nainstalovany,\n');
-    fprintf('  takze systemIdentification ani tfest nefunguji. Bud ho doinstaluj\n');
-    fprintf('  (Home -> Add-Ons -> Get Add-Ons), nebo pouzij sys_odhad vyse -\n');
+    fprintf('  POZOR: System Identification Toolbox NENI nainstalovany, takze\n');
+    fprintf('  systemIdentification ani tfest nefunguji. Bud ho doinstaluj\n');
+    fprintf('  (Home -> Add-Ons -> Get Add-Ons), nebo pouzij model ze sekce 8 -\n');
     fprintf('  ten je spocitany primo z charakteristiky a toolbox nepotrebuje.\n');
 end
 
-fprintf('\nKap. 11.1.3 - navrh: smycka v Simulinku (model + PID Controller +\n');
-fprintf('  Saturation 0..100), v PID bloku forma Ideal, pak Tune.\n');
-fprintf('  Rychlejsi varianta:  C = pidtune(sys_odhad, ''PI'')\n');
+fprintf('\nKap. 11.1.3 - overeni navrhu: smycka v Simulinku\n');
+fprintf('  (model + PID Controller ve forme Ideal + Saturation 0..100).\n');
+
+%% --- pomocne funkce -----------------------------------------------------
+function [tau, e] = hledej_tau(tk, yn, L)
+%HLEDEJ_TAU  Zlatym rezem najde casovou konstantu s nejmensi chybou prolozeni.
+lo = 1e-2;
+hi = 20 * tk(end);
+for k = 1:60
+    m1 = lo + (hi - lo) / 3;
+    m2 = hi - (hi - lo) / 3;
+    if chyba(tk, yn, m1, L) < chyba(tk, yn, m2, L)
+        hi = m2;
+    else
+        lo = m1;
+    end
+end
+tau = (lo + hi) / 2;
+e   = chyba(tk, yn, tau, L);
+end
+
+function [e, g] = chyba(tk, yn, tau, L)
+%CHYBA  Zbytkova chyba prolozeni pro dane tau a L. Zesileni g se pri pevnem
+%       tvaru odezvy dopocita vzorcem, nemusi se hledat.
+s = zeros(size(tk));
+m = tk >= L;
+s(m) = 1 - exp(-(tk(m) - L) / tau);
+d = s' * s;
+if d < eps
+    g = 0;
+else
+    g = (s' * yn) / d;
+end
+e = norm(yn - g * s);
+end
