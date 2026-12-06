@@ -18,9 +18,9 @@ VAR
 END_VAR
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[pidParameters.fKp := 10; //P
-pidParameters.tTn := T#20S; //I - soustava ~1.45 C/s pri 100 %, ztraty ~0.4 C/s; rychlejsi I kmita
-pidParameters.tTv := T#0S; //D vypnuto - cidlo teploty je zasumene
+      <ST><![CDATA[pidParameters.fKp := 1.8; //P - identifikace 6.12.2026: K = 1,515 C na % vykonu, tau = 90,4 s, L = 3,2 s
+pidParameters.tTn := T#90S; //I - lambda/IMC ladeni, lambda = tau/3 = 30 s: bez prekmitu, ustaleni 121 s
+pidParameters.tTv := T#0S; //D vypnuto - sum cidla 0,296 C by derivace pustila primo na topeni
 pidParameters.tCtrlCycleTime := T#200MS;
 pidParameters.tTaskCycleTime := T#100MS;
 pidParameters.fOutMaxLimit := 100;
