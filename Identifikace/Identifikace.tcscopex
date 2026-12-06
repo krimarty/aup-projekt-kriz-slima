@@ -1,0 +1,488 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<ScopeProject AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+  <Version>1.0.0.0</Version>
+  <SubMember>
+    <YTChart AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+      <SubMember>
+        <AxisGroup AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <SubMember>
+            <TimeAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>X</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <ShowName>false</ShowName>
+                  <DisplayColor>-13676721</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Guid>b753064c-65c9-451a-90e4-af073849f160</Guid>
+              <Title>Cas</Title>
+              <Name>Cas</Name>
+            </TimeAxis>
+            <ValueAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>Y</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <Precision>6</Precision>
+                  <ShowName>true</ShowName>
+                  <LineWidth>1</LineWidth>
+                  <Visible>true</Visible>
+                  <DisplayColor>-16776961</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Title>Teplota [°C]</Title>
+              <SortPriority>0</SortPriority>
+            </ValueAxis>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>1dd35ce0-f641-4a60-8626-418fda431018</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.Heater.ParamHeatingSetPointAutomat</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-16776961</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-16776961</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Zadana teplota</Title>
+              <Name>Zadana teplota</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>a4638ddc-8dce-4209-91d7-08192557c18f</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.Heating.WaterTemp</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-65536</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-65536</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Skutecna teplota</Title>
+              <Name>Skutecna teplota</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+          </SubMember>
+          <Title>Teplota</Title>
+          <Name>Teplota</Name>
+          <DisplayColor>-1118482</DisplayColor>
+          <SortPriority>10</SortPriority>
+        </AxisGroup>
+        <AxisGroup AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <SubMember>
+            <RefGuid-TimeAxis>b753064c-65c9-451a-90e4-af073849f160</RefGuid-TimeAxis>
+            <ValueAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>Y</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <Precision>6</Precision>
+                  <ShowName>true</ShowName>
+                  <LineWidth>1</LineWidth>
+                  <Visible>true</Visible>
+                  <DisplayColor>-16776961</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Title>Vykon [%]</Title>
+              <SortPriority>1</SortPriority>
+            </ValueAxis>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>07f6cdb5-1536-465a-8118-66a0ab02ccb9</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.Heater.State.HeatingOut</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-23296</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-23296</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Topny vykon</Title>
+              <Name>Topny vykon</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+          </SubMember>
+          <Title>Topny vykon</Title>
+          <Name>Topny vykon</Name>
+          <DisplayColor>-1118482</DisplayColor>
+          <SortPriority>11</SortPriority>
+        </AxisGroup>
+      </SubMember>
+      <Title>Identifikace ohrevu</Title>
+      <Name>Identifikace ohrevu</Name>
+      <DisplayColor>-1973016</DisplayColor>
+      <SortPriority>10</SortPriority>
+    </YTChart>
+    <YTChart AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+      <SubMember>
+        <AxisGroup AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <SubMember>
+            <TimeAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>X</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <ShowName>false</ShowName>
+                  <DisplayColor>-13676721</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Guid>438e51f8-a23d-4ad0-a2ae-46b6dee1c06e</Guid>
+              <Title>Cas</Title>
+              <Name>Cas</Name>
+            </TimeAxis>
+            <ValueAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>Y</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <Precision>6</Precision>
+                  <ShowName>true</ShowName>
+                  <LineWidth>1</LineWidth>
+                  <Visible>true</Visible>
+                  <DisplayColor>-16776961</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Title>Hladina [m]</Title>
+              <SortPriority>0</SortPriority>
+            </ValueAxis>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>1d73abf4-0713-48fe-9179-c513bd95336e</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.Filling.WaterLevel</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-16744448</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-16744448</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Vyska hladiny</Title>
+              <Name>Vyska hladiny</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+          </SubMember>
+          <Title>Hladina</Title>
+          <Name>Hladina</Name>
+          <DisplayColor>-1118482</DisplayColor>
+          <SortPriority>10</SortPriority>
+        </AxisGroup>
+        <AxisGroup AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <SubMember>
+            <RefGuid-TimeAxis>438e51f8-a23d-4ad0-a2ae-46b6dee1c06e</RefGuid-TimeAxis>
+            <ValueAxis AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <Orientation>Y</Orientation>
+              <ScalingMode>AutoGrowOnly</ScalingMode>
+              <SubMember>
+                <AxisStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <GridColor>-13676721</GridColor>
+                  <Precision>6</Precision>
+                  <ShowName>true</ShowName>
+                  <LineWidth>1</LineWidth>
+                  <Visible>true</Visible>
+                  <DisplayColor>-16776961</DisplayColor>
+                  <SortPriority>100</SortPriority>
+                </AxisStyle>
+              </SubMember>
+              <Title>Stav ventilu</Title>
+              <SortPriority>1</SortPriority>
+            </ValueAxis>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>72324d11-2af6-46c0-80af-3a03773e6b41</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.ValveFilling.State.StColor</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-16711681</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-16711681</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Napousteci ventil</Title>
+              <Name>Napousteci ventil</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+            <Channel AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+              <SubMember>
+                <AcquisitionInterpreter AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <BitMask>18446744073709551615</BitMask>
+                  <Usage>Y</Usage>
+                  <AcquisitionGUID>8e113ad8-887e-4f06-86b2-8d3c14f1ba91</AcquisitionGUID>
+                  <SubMember />
+                  <Name>Y: Global.Tank1.ValveDraining.State.StColor</Name>
+                  <SortPriority>2</SortPriority>
+                </AcquisitionInterpreter>
+                <ChannelStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                  <SubMember>
+                    <SeriesStyle AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+                      <MarkColor>-65281</MarkColor>
+                      <SeriesType>Line</SeriesType>
+                      <LineWidth>2</LineWidth>
+                      <Antialias>true</Antialias>
+                      <DisplayColor>-65281</DisplayColor>
+                      <SortPriority>100</SortPriority>
+                    </SeriesStyle>
+                  </SubMember>
+                  <SortPriority>100</SortPriority>
+                </ChannelStyle>
+              </SubMember>
+              <Title>Vypousteci ventil</Title>
+              <Name>Vypousteci ventil</Name>
+              <SortPriority>0</SortPriority>
+            </Channel>
+          </SubMember>
+          <Title>Ventily</Title>
+          <Name>Ventily</Name>
+          <DisplayColor>-1118482</DisplayColor>
+          <SortPriority>11</SortPriority>
+        </AxisGroup>
+      </SubMember>
+      <Title>Hladina a ventily</Title>
+      <Name>Hladina a ventily</Name>
+      <DisplayColor>-1973016</DisplayColor>
+      <SortPriority>11</SortPriority>
+    </YTChart>
+    <DataPool AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+      <SubMember>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.Heater.ParamHeatingSetPointAutomat</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>REAL32</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>4</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>1dd35ce0-f641-4a60-8626-418fda431018</Guid>
+          <Name>Global.Tank1.Heater.ParamHeatingSetPointAutomat</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.Heating.WaterTemp</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>REAL32</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>4</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>a4638ddc-8dce-4209-91d7-08192557c18f</Guid>
+          <Name>Global.Tank1.Heating.WaterTemp</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.Heater.State.HeatingOut</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>REAL32</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>4</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>07f6cdb5-1536-465a-8118-66a0ab02ccb9</Guid>
+          <Name>Global.Tank1.Heater.State.HeatingOut</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.Filling.WaterLevel</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>REAL32</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>4</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>1d73abf4-0713-48fe-9179-c513bd95336e</Guid>
+          <Name>Global.Tank1.Filling.WaterLevel</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.ValveFilling.State.StColor</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>INT16</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>2</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>72324d11-2af6-46c0-80af-3a03773e6b41</Guid>
+          <Name>Global.Tank1.ValveFilling.State.StColor</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+        <AdsAcquisition AssemblyName="TwinCAT.Measurement.Scope.API.Model">
+          <IndexGroup>0</IndexGroup>
+          <IndexOffset>0</IndexOffset>
+          <SymbolName>Global.Tank1.ValveDraining.State.StColor</SymbolName>
+          <SymbolBased>true</SymbolBased>
+          <TargetPort>851</TargetPort>
+          <IsHistorical>false</IsHistorical>
+          <AmsNetId>127.0.0.1.1.1</AmsNetId>
+          <DataType>INT16</DataType>
+          <UseTaskSampleTime>true</UseTaskSampleTime>
+          <ContextMask>-1</ContextMask>
+          <VariableSize>2</VariableSize>
+          <DataAccess>
+            <DataAccessMode>
+              <Source>TwinCAT</Source>
+              <Protocoll>ADS</Protocoll>
+              <Format>TcBinary</Format>
+              <TimeContext>Present</TimeContext>
+            </DataAccessMode>
+          </DataAccess>
+          <Area>None</Area>
+          <Guid>8e113ad8-887e-4f06-86b2-8d3c14f1ba91</Guid>
+          <Name>Global.Tank1.ValveDraining.State.StColor</Name>
+          <SortPriority>10</SortPriority>
+          <ChannelStyleInformation />
+        </AdsAcquisition>
+      </SubMember>
+      <SortPriority>0</SortPriority>
+    </DataPool>
+    <TriggerModule AssemblyName="TwinCAT.Measurement.Scope.API.Model"/>
+  </SubMember>
+  <Title>Identifikace</Title>
+  <Name>Identifikace</Name>
+  <SortPriority>-1</SortPriority>
+  <IsFileBased>true</IsFileBased>
+</ScopeProject>
