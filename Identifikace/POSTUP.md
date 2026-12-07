@@ -363,3 +363,71 @@ i komentáři v kódu, že „rychlejší I kmitá".
 D složka zůstává vypnutá: šum čidla má směrodatnou odchylku 0,296 °C a
 derivace by ho pustila rovnou na akční veličinu.
 
+## 10. Test regulátoru na soustavě
+
+Do téhle chvíle je regulátor ověřený jen na modelu. Tohle je zkouška, která
+patří do zprávy.
+
+### Příprava
+
+1. **Regenerovat trial licenci** — bez ní Activate Configuration neprojde.
+2. V IDE nechat znovu načíst `Heater.TcPOU` z disku. Soubor se od poslední
+   editace v IDE změnil (parametry PID a převod na řádku 118); uložení
+   z editoru by změny přepsalo zpátky.
+3. Activate Configuration, Login, Start.
+4. Nádrž napuštěná, oba ventily zavřené, voda **vychladlá na okolní teplotu**.
+   Po měření přechodové charakteristiky zůstane kolem 93 °C a vychladnutí
+   na 26 °C trvá asi 6 minut. Studený start je pro test podstatný — ukáže
+   chování při velké regulační odchylce.
+
+### Měření
+
+1. Scope, graf **Identifikace ohrevu**, Start Record.
+2. Ohřev přepnout do **automatu**.
+3. `ParamHeatingSetPointAutomat` nastavit na **60**, zapsat přes Write Values.
+4. Nechat běžet aspoň 5 minut, ať je vidět i ustálený stav.
+5. Pro druhou část zkoušky změnit žádanou hodnotu na **70** a nechat dalších
+   5 minut běžet. Integrátor je už nabitý, takže je to jiná situace než
+   studený start a stojí za to ji ukázat.
+6. Stop Record, uložit jako `.svdx`, exportovat jako `test_regulatoru.csv`.
+
+### Co má vyjít
+
+Simulace uzavřené smyčky s identifikovaným modelem, saturací 0 až 100 %
+a anti-windupem, při `Kp = 1,8` a `Tn = 90 s`:
+
+| veličina | studený start 25 na 60 °C | skok 60 na 70 °C |
+|---|---|---|
+| počáteční výkon | 64 % | 41 % |
+| maximální výkon | 66 % | 42 % |
+| překmit | 0 % | 0 % |
+| čas do pásma +-1 °C | 108 s | 72 s |
+| ustálený výkon | 23 % | 30 % |
+| trvalá regulační odchylka | 0 °C | 0 °C |
+
+Výkon nikde nenarazí na 100 %, takže smyčka zůstává v lineární oblasti
+a tahle předpověď má platit docela přesně.
+
+> **Pozor na šum.** Čidlo teploty má směrodatnou odchylku 0,296 °C, takže
+> se ustálená teplota bude pohybovat v pásmu zhruba +-0,9 °C kolem žádané
+> a topný výkon bude kmitat asi o +-0,5 % (to je `Kp` krát šum). To není
+> závada regulátoru, to je šum měření. Proto je kritérium pásmo +-1 °C
+> a ne těsnější.
+
+### Co znamená, když to nevyjde
+
+| příznak | příčina |
+|---|---|
+| překmit přes 5 °C | `Kp` je vysoké nebo vyšlo zesílení soustavy menší, než je |
+| pomalé kmitání s periodou v minutách | `tTn` je příliš krátké |
+| trvalá odchylka od žádané hodnoty | integrační složka nepracuje, nebo výstup trvale saturuje |
+| výkon trvale na 100 % | žádaná teplota je nad tím, co soustava uhraje |
+| ustálení výrazně pomalejší než 108 s | zesílení soustavy je ve skutečnosti menší, model je třeba přeidentifikovat |
+
+### Nepovinně: odolnost proti poruše
+
+Hezčí důkaz funkce integrační složky než samotný skok žádané hodnoty:
+nechat teplotu ustálit na 60 °C a pak krátce otevřít napouštěcí ventil.
+Přiteče studená voda, teplota klesne a regulátor ji musí sám vrátit zpátky
+na 60 °C bez trvalé odchylky. Do zprávy je to dobrý obrázek.
+
