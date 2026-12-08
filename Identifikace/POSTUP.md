@@ -381,8 +381,48 @@ kompromis, který rozhodne ověřovací měření (kap. 8).
 D složka zůstává vypnutá: šum čidla má směrodatnou odchylku 0,296 °C a
 derivace by ho pustila rovnou na akční veličinu.
 
-<<<<<<< HEAD
-## 10. Test regulátoru na soustavě
+## 10. Ověření v Simulinku (8. 12. 2026)
+
+Spuštěno `simulink_regulator.m`: smyčka PID Controller (Ideal, PI, Limit
+output 0..100, anti-windup Clamping) → Saturation 0..100 → identifikovaná
+soustava. Skok žádané teploty z 24,7 na 70 °C (teplota várky
+v `BatchSequencer`).
+
+![Ověření v Simulinku](simulink_overeni.png)
+
+| parametry | Kp | Tn | překmit | ustálení do ±1 °C | max. výkon | bezpečnost v zesílení | šum čidla → výkon |
+|---|---|---|---|---|---|---|---|
+| **nové** (identifikace, lambda = 30 s) | 1,8 | 90 s | 0 % | 116 s | 84 % | 16,3 | 0,5 % |
+| původní (odhad) | 10 | 20 s | 0 % | 37 s | 100 % | 2,8 | 3,0 % |
+
+Kritické zesílení soustavy je Ku = 29,7 (perioda kmitů 12,6 s).
+
+Pro srovnání další ladění na stejném modelu:
+
+| ladění | Kp | Tn | překmit | ustálení | GM |
+|---|---|---|---|---|---|
+| lambda = 15 s | 3,28 | 90 s | 0 % | 156 s | 8,9 |
+| lambda = 10 s | 4,52 | 90 s | 0 % | 158 s | 6,5 |
+| lambda = 6 s | 6,49 | 90 s | 0 % | 144 s | 4,5 |
+| Kp = 5, Tn = 60 s | 5 | 60 s | 0 % | 92 s | 5,8 |
+| `pidtune` | 0,76 | 35 s | 13 % | 266 s | 37,6 |
+
+**Co z toho plyne:**
+
+- Při skoku o 45 °C je akční zásah dlouho v saturaci (100 %). Lambda
+  ladění předpokládá lineární smyčku bez saturace, proto větší Kp s Tn = τ
+  odezvu **nezrychlí** — o konci náběhu rozhoduje integrační složka.
+- Původní parametry jsou na modelu nejrychlejší a bez překmitu, ale mají
+  nejmenší rezervu (zesílení soustavy smí vzrůst jen 2,8×, např. při menší
+  hladině vody je soustava rychlejší) a šum čidla rozkmitává topení o ±3 %.
+- Nové parametry jsou pomalejší, ale velmi robustní, s klidným akčním
+  zásahem. Pro pasterizaci, kde je překročení teploty nepřípustné (mez
+  95 °C) a 2 minuty náběhu proti celé várce nehrají roli, je to obhajitelná
+  volba.
+- Rozhodnutí potvrdí **ověřovací měření** na simulátoru (kap. 8): natočit
+  ve Scope várku s oběma sadami parametrů a porovnat s grafem výše.
+
+## 11. Test regulátoru na soustavě
 
 Do téhle chvíle je regulátor ověřený jen na modelu. Tohle je zkouška, která
 patří do zprávy.
@@ -449,46 +489,3 @@ Hezčí důkaz funkce integrační složky než samotný skok žádané hodnoty:
 nechat teplotu ustálit na 60 °C a pak krátce otevřít napouštěcí ventil.
 Přiteče studená voda, teplota klesne a regulátor ji musí sám vrátit zpátky
 na 60 °C bez trvalé odchylky. Do zprávy je to dobrý obrázek.
-
-=======
-## 10. Ověření v Simulinku (8. 12. 2026)
-
-Spuštěno `simulink_regulator.m`: smyčka PID Controller (Ideal, PI, Limit
-output 0..100, anti-windup Clamping) → Saturation 0..100 → identifikovaná
-soustava. Skok žádané teploty z 24,7 na 70 °C (teplota várky
-v `BatchSequencer`).
-
-![Ověření v Simulinku](simulink_overeni.png)
-
-| parametry | Kp | Tn | překmit | ustálení do ±1 °C | max. výkon | bezpečnost v zesílení | šum čidla → výkon |
-|---|---|---|---|---|---|---|---|
-| **nové** (identifikace, lambda = 30 s) | 1,8 | 90 s | 0 % | 116 s | 84 % | 16,3 | 0,5 % |
-| původní (odhad) | 10 | 20 s | 0 % | 37 s | 100 % | 2,8 | 3,0 % |
-
-Kritické zesílení soustavy je Ku = 29,7 (perioda kmitů 12,6 s).
-
-Pro srovnání další ladění na stejném modelu:
-
-| ladění | Kp | Tn | překmit | ustálení | GM |
-|---|---|---|---|---|---|
-| lambda = 15 s | 3,28 | 90 s | 0 % | 156 s | 8,9 |
-| lambda = 10 s | 4,52 | 90 s | 0 % | 158 s | 6,5 |
-| lambda = 6 s | 6,49 | 90 s | 0 % | 144 s | 4,5 |
-| Kp = 5, Tn = 60 s | 5 | 60 s | 0 % | 92 s | 5,8 |
-| `pidtune` | 0,76 | 35 s | 13 % | 266 s | 37,6 |
-
-**Co z toho plyne:**
-
-- Při skoku o 45 °C je akční zásah dlouho v saturaci (100 %). Lambda
-  ladění předpokládá lineární smyčku bez saturace, proto větší Kp s Tn = τ
-  odezvu **nezrychlí** — o konci náběhu rozhoduje integrační složka.
-- Původní parametry jsou na modelu nejrychlejší a bez překmitu, ale mají
-  nejmenší rezervu (zesílení soustavy smí vzrůst jen 2,8×, např. při menší
-  hladině vody je soustava rychlejší) a šum čidla rozkmitává topení o ±3 %.
-- Nové parametry jsou pomalejší, ale velmi robustní, s klidným akčním
-  zásahem. Pro pasterizaci, kde je překročení teploty nepřípustné (mez
-  95 °C) a 2 minuty náběhu proti celé várce nehrají roli, je to obhajitelná
-  volba.
-- Rozhodnutí potvrdí **ověřovací měření** na simulátoru (kap. 8): natočit
-  ve Scope várku s oběma sadami parametrů a porovnat s grafem výše.
->>>>>>> b555c648df5eec909c9ba04024dd0e46ff652874
