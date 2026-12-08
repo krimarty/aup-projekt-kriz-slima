@@ -502,7 +502,7 @@
             </o>
             <o>
               <v n="TextID">"1110"</v>
-              <v n="TextDefault">"Hladina [mm]"</v>
+              <v n="TextDefault">"Hladina [m]"</v>
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>

@@ -9,10 +9,6 @@ VAR_GLOBAL
 	
 
 	secImp : BOOL;
-
-	// helper for the visualization: the bar display shows whole numbers only,
-	// the level is therefore shown in millimetres (computed in MAIN)
-	VisWaterLevelMm : REAL;
 	
 	diMixerRun : BOOL;
 	diMixerError : BOOL;
