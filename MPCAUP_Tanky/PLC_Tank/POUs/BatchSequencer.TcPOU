@@ -24,6 +24,24 @@ VAR
 	{attribute 'OPC.UA.DA' := '1'}
 	DrainLevel : REAL := 0.03;		// m - hladina povazovana za prazdnou nadrz
 
+	// Citac dokoncenych davek. Neni RETAIN - restart PLC jej vynuluje.
+	{attribute 'OPC.UA.DA' := '1'}
+	BatchCount : INT;
+	{attribute 'OPC.UA.DA' := '1'}
+	bResetCount : BOOL;		// vynuluje citac (tlacitko Res. count)
+
+	// --- Vyrobni prikaz v litrech (vlastni inovace) ---
+	// Obsluha zada pozadovane mnozstvi produktu, sekvence si sama spocita
+	// potrebny pocet davek. OrderLitres = 0 znamena bez limitu (plati jen bCyclic).
+	{attribute 'OPC.UA.DA' := '1'}
+	OrderLitres : REAL := 0.0;		// l - pozadovane mnozstvi produktu
+	{attribute 'OPC.UA.DA' := '1'}
+	BatchVolume : REAL;				// l - vydatnost jedne davky pri aktualni recepture
+	{attribute 'OPC.UA.DA' := '1'}
+	BatchTarget : INT;				// potrebny pocet davek (zaokrouhleno nahoru)
+	{attribute 'OPC.UA.DA' := '1'}
+	RemainLitres : REAL;			// l - kolik jeste zbyva vyrobit
+
 	MixTimer : TON;
 END_VAR
 ]]></Declaration>
@@ -41,6 +59,35 @@ IF bStop THEN
 	State := 0;
 END_IF
 
+// vynulovani citace davek na pokyn obsluhy
+IF bResetCount THEN
+	bResetCount := FALSE;
+	BatchCount := 0;
+END_IF
+
+// prepocet vyrobniho prikazu z litru na pocet davek
+// Nadrz ma 1000 l na metr hladiny (model: m = 1000 kg/m * h) a vypousti se
+// na DrainLevel, takze jedna davka vyda 1000*(FillLevel - DrainLevel) litru.
+BatchVolume := 1000.0 * (FillLevel - DrainLevel);
+IF (OrderLitres > 0.0) AND (BatchVolume > 0.0) THEN
+	IF OrderLitres / BatchVolume >= 32000.0 THEN
+		BatchTarget := 32000;	// omezeni rozsahu INT
+	ELSE
+		BatchTarget := REAL_TO_INT(OrderLitres / BatchVolume);
+		// zaokrouhleni nahoru - castecna davka se nevyrabi, posledni jde cela
+		IF INT_TO_REAL(BatchTarget) * BatchVolume < OrderLitres THEN
+			BatchTarget := BatchTarget + 1;
+		END_IF
+	END_IF
+ELSE
+	BatchTarget := 0;		// bez limitu
+END_IF
+
+RemainLitres := INT_TO_REAL(BatchTarget - BatchCount) * BatchVolume;
+IF (BatchTarget = 0) OR (RemainLitres < 0.0) THEN
+	RemainLitres := 0.0;
+END_IF
+
 // any device error - stop filling and heating, mixer keeps running (hot batch must be mixed)
 IF Global.Tank1.GlobalError AND (State > 0) AND (State < 100) THEN
 	Global.Tank1.Filling.Cmd.StopAut := TRUE;
@@ -54,6 +101,10 @@ CASE State OF
 	0:	// waiting for start
 		IF bStart THEN
 			bStart := FALSE;
+			// spusteni pri jiz splnenem prikazu znamena novou objednavku
+			IF (BatchTarget > 0) AND (BatchCount >= BatchTarget) THEN
+				BatchCount := 0;
+			END_IF
 			Global.Tank1.Filling.Cmd.AutCtrl := TRUE;
 			Global.Tank1.Heating.Cmd.AutCtrl := TRUE;
 			Global.Tank1.Mixing.Cmd.AutCtrl := TRUE;
@@ -93,8 +144,13 @@ CASE State OF
 			State := 50;
 		END_IF
 
-	50:	// batch finished
-		IF bCyclic THEN
+	50:	// batch finished - krok se provede prave jednou za davku
+		IF BatchCount < 32767 THEN	// bez preteceni zpatky na nulu
+			BatchCount := BatchCount + 1;
+		END_IF
+		IF (BatchTarget > 0) AND (BatchCount >= BatchTarget) THEN
+			State := 0;		// vyrobni prikaz splnen - konci i v cyklickem rezimu
+		ELSIF bCyclic THEN
 			State := 10;
 		ELSE
 			State := 0;

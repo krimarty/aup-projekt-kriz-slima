@@ -31,6 +31,16 @@
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
+              <v n="TextID">"512"</v>
+              <v n="TextDefault">"Cíl: %d dávek"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
+              <v n="TextID">"455"</v>
+              <v n="TextDefault">"Dávek: %d"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
               <v n="TextID">"201"</v>
               <v n="TextDefault">"Filling Valve"</v>
               <l n="LanguageTexts" t="ArrayList" />
@@ -51,6 +61,11 @@
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
+              <v n="TextID">"1149"</v>
+              <v n="TextDefault">"Objedn.: %.0f l"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
               <v n="TextID">"604"</v>
               <v n="TextDefault">"Open"</v>
               <l n="LanguageTexts" t="ArrayList" />
@@ -58,6 +73,11 @@
             <o>
               <v n="TextID">"687"</v>
               <v n="TextDefault">"Opened"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
+              <v n="TextID">"771"</v>
+              <v n="TextDefault">"Res. count"</v>
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
@@ -471,6 +491,11 @@
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
+              <v n="TextID">"1129"</v>
+              <v n="TextDefault">"Teplota ohřevu [°C]"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
               <v n="TextID">"1102"</v>
               <v n="TextDefault">"Výdrž %d / 20 s"</v>
               <l n="LanguageTexts" t="ArrayList" />
@@ -603,6 +628,16 @@
             <o>
               <v n="TextID">"1128"</v>
               <v n="TextDefault">"teplotu ruční fáze"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
+              <v n="TextID">"484"</v>
+              <v n="TextDefault">"Zbývá: %.0f l"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
+              <v n="TextID">"1130"</v>
+              <v n="TextDefault">"Žádaná PID [°C]"</v>
               <l n="LanguageTexts" t="ArrayList" />
             </o>
           </l>
