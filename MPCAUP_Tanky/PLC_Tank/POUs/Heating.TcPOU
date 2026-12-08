@@ -16,6 +16,10 @@ END_VAR
 VAR
 	pidParameters : ST_CTRL_PID_PARAMS;
 	SecTrig : R_TRIG;
+	// how long the temperature has to stay within +-1 C of the setpoint before the phase is done
+	// (zadani 10.3.11 asks for at least 10 s, the batch holds the temperature for 20 s)
+	// the phase DUT cannot be changed (SkuMES), so the hold time is a parameter of the block
+	HoldTimeSec : INT := 20;
 END_VAR
 ]]></Declaration>
     <Implementation>
@@ -100,9 +104,14 @@ END_VAR
 {endregion}
 
 {region "Done"}
-    //every phase should have finish condition - heating phase - if water temp is on requested value for 15 seconds with 1°C hysteresis
+    //every phase should have finish condition - heating phase - if water temp stays within +-1°C of the requested value for HoldTimeSec seconds
     //after that done state should be setted to 1
     SecTrig(CLK := iSecImp);
+
+    // counter is reset whenever the phase does not run (zadani 10.3.11)
+    IF NOT HeatingPhase.State.Running THEN
+        HeatingPhase.fTime := 0;
+    END_IF;
 
     IF HeatingPhase.State.Running THEN
         IF ABS(HeatingPhase.WaterTemp - HeatingPhase.ParamReqTemp) <= 1.0 THEN
@@ -113,7 +122,7 @@ END_VAR
             HeatingPhase.fTime := 0;
         END_IF;
 
-        IF HeatingPhase.fTime >= 15 THEN
+        IF HeatingPhase.fTime >= HoldTimeSec THEN
             HeatingPhase.State.Running := FALSE;
             HeatingPhase.State.Idle := TRUE;
             HeatingPhase.State.Done := TRUE;

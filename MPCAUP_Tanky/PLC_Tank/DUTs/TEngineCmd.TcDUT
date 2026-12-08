@@ -3,7 +3,7 @@
   <DUT Name="TEngineCmd" Id="{a181e3ef-59d9-4703-bb6c-73c44b5460e7}">
     <Declaration><![CDATA[TYPE TEngineCmd :
 STRUCT
-		SetRT : DINT;
+		SetRT : DINT := -1; //preset of running time: value >= 0 is taken over once, idle value is -1 (zadani tab. 2)
 		AutCtrl : BOOL;
 		ManCtrl : BOOL;
 		TurnOnMan : BOOL;

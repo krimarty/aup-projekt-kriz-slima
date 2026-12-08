@@ -17,9 +17,13 @@ VAR
 	// Parametry receptury
 	{attribute 'OPC.UA.DA' := '1'}
 	FillLevel : REAL := 1.5;		// m (rozsah cidla 0..2 m)
+<<<<<<< HEAD
 	{attribute 'OPC.UA.DA' := '1'}
 	ReqTemp : REAL := 60.0;			// °C (nad 40 °C musi bezet michadlo, jinak simulator znici varku)
 	{attribute 'OPC.UA.DA' := '1'}
+=======
+	ReqTemp : REAL := 70.0;			// °C (nad 40 °C musi bezet michadlo, jinak simulator znici varku)
+>>>>>>> b555c648df5eec909c9ba04024dd0e46ff652874
 	MixTime : TIME := T#20S;		// doba domichani po dosazeni teploty
 	{attribute 'OPC.UA.DA' := '1'}
 	DrainLevel : REAL := 0.03;		// m - hladina povazovana za prazdnou nadrz

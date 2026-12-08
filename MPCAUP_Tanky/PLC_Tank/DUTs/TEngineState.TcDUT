@@ -16,6 +16,8 @@ STRUCT
 		StateInt : INT;
 		
 		StartupFailTime : INT;
+
+		ForcedRun : BOOL; //engine runs because of a process interlock (iForceRun), regardless of mode and requests
 END_STRUCT
 END_TYPE
 ]]></Declaration>

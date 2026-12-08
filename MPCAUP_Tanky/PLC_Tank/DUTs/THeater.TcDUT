@@ -8,7 +8,12 @@ STRUCT
 	
 	ParamHeatingPowerManual : REAL;
 	ParamHeatingSetPointAutomat : REAL;
-	
+
+	// interlock: above 40 C the content must be mixed (zadani kap. 4.1.1)
+	// mixing is requested from MixReqTemp, released below MixReqTemp - MixReqHyst
+	MixReqTemp : REAL := 38.0;	// 2 C margin below 40 C - sensor noise is ~0.3 C
+	MixReqHyst : REAL := 2.0;
+
 	PID : FB_CTRL_PID;
 	ThresholdTimer : TON;
 	

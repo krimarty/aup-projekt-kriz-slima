@@ -4,6 +4,7 @@
     <Declaration><![CDATA[FUNCTION_BLOCK Heater
 VAR_INPUT
 	iWaterTemp : REAL;
+	iMixerRunning : BOOL; //feedback from the mixer - heating above MixReqTemp is allowed only while mixing
 END_VAR
 VAR_OUTPUT
 	oHeaterEnable : BOOL;
@@ -52,11 +53,26 @@ END_IF;
 {endregion}
 
 
+{region "Interlock"}
+// zadani kap. 4.1.1: above 40 C the content of the tank has to be mixed
+// MixRequired - water is hot, the mixer has to run (FB_Tank passes it to the mixer as forced run)
+// Interlock   - mixing is required but the mixer does not run -> heating is blocked in both modes
+// it is not an error: in automatic mode heating continues by itself once the mixer runs,
+// in manual mode the operator has to turn the heater on again
+IF iWaterTemp >= ioHeatStruct.MixReqTemp THEN
+    ioHeatStruct.State.MixRequired := TRUE;
+ELSIF iWaterTemp < ioHeatStruct.MixReqTemp - ioHeatStruct.MixReqHyst THEN
+    ioHeatStruct.State.MixRequired := FALSE;
+END_IF;
+
+ioHeatStruct.State.Interlock := ioHeatStruct.State.MixRequired AND NOT iMixerRunning;
+{endregion}
+
 {region "ManCtrl"}
 // processing manual actions - if command is processed, it is set to FALSE even if can't be processed
 // Engine commands are turn off (stop) and turn on (start)
 IF ioHeatStruct.State.ManCtrl THEN
-    IF ioHeatStruct.Cmd.TurnOnMan AND NOT ioHeatStruct.State.GenErr THEN
+    IF ioHeatStruct.Cmd.TurnOnMan AND NOT ioHeatStruct.State.GenErr AND NOT ioHeatStruct.State.Interlock THEN
         ioHeatStruct.State.EnableOut := TRUE;
     END_IF;
 
@@ -73,23 +89,25 @@ ioHeatStruct.Cmd.TurnOffMan := FALSE;
 //if request to run in automatic mode set outputs to right states if MAR
 //AutoRequest shouldn't be reseted to false state
 IF ioHeatStruct.State.AutCtrl THEN
-    ioHeatStruct.State.EnableOut := ioHeatStruct.Cmd.Req2RunAutCtrl AND NOT ioHeatStruct.State.GenErr;
+    ioHeatStruct.State.EnableOut := ioHeatStruct.Cmd.Req2RunAutCtrl AND NOT ioHeatStruct.State.GenErr AND NOT ioHeatStruct.State.Interlock;
 END_IF;
 {endregion}
 
 {region "Error states"}
 // if water temperature is too high, stop heating and generate error
-// (simulator destroys the tank above 99 C) - error is released after cooling down below 90 C
-ioHeatStruct.ThresholdTimer(IN := iWaterTemp > 95.0, PT := T#1S);
+// zadani kap. 4.1.1: above 95 C the technology is destroyed -> trip with a margin at 90 C
+// (batch setpoint is 70 C, the PID does not overshoot), error is released after cooling down below 85 C
+ioHeatStruct.ThresholdTimer(IN := iWaterTemp > 90.0, PT := T#1S);
 IF ioHeatStruct.ThresholdTimer.Q THEN
     ioHeatStruct.State.Err := TRUE;
-ELSIF iWaterTemp < 90.0 THEN
+ELSIF iWaterTemp < 85.0 THEN
     ioHeatStruct.State.Err := FALSE;
 END_IF;
 
 ioHeatStruct.State.GenErr := ioHeatStruct.State.Err;
 
-IF ioHeatStruct.State.GenErr THEN
+// safe state - heating off on error and also while the interlock is active (covers manual mode)
+IF ioHeatStruct.State.GenErr OR ioHeatStruct.State.Interlock THEN
     ioHeatStruct.State.EnableOut := FALSE;
 END_IF;
 {endregion}

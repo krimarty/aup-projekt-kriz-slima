@@ -102,9 +102,15 @@ Postup:
 8. Zastavit záznam (**F6**)
 
 > **Pozor na ochranu:** `Heater.TcPOU` hlásí poruchu, když teplota přesáhne
-> **95 °C po dobu 1 s**, a uvolní ji až pod 90 °C. Při 100 % výkonu to podle
-> komentáře v kódu roste ~1,45 °C/s, takže se tam dostaneš rychle. Proto 60 %
-> a ne 100 % — a měření hlídej.
+> **90 °C po dobu 1 s**, a uvolní ji až pod 85 °C (zadání kap. 4.1.1: nad 95 °C
+> se technologie zničí). Při 100 % výkonu to podle komentáře v kódu roste
+> ~1,45 °C/s, takže se tam dostaneš rychle. Proto 60 % a ne 100 % — a měření
+> hlídej. Původní měření (kap. 9 níž) proběhlo ještě s ochranou na 95 °C.
+>
+> **A pozor na míchadlo:** od 38 °C ohřev vyžaduje běžící míchadlo (blokace
+> v `Heater.TcPOU`), jinak se topení vypne a měření se zkazí. Míchadlo se
+> samo nuceně rozběhne, ale než naběhne, chvíli netopí — pusť ho radši ručně
+> už před skokem výkonu.
 
 ## 3. Export
 
@@ -223,6 +229,17 @@ do zprávy se ale hodí obrázek *Model output* s hodnotou Best fit.
 > a skript na krátký záznam sám upozorní.
 
 ## 6. Návrh regulátoru (kap. 11.1.3)
+
+> **Hotový model:** skript `simulink_regulator.m` tuhle smyčku postaví sám
+> (přesně podle bodů níž), uloží ji do `regulace_ohrevu.slx`, odsimuluje skok
+> žádané teploty 24,7 → 70 °C pro nové i původní parametry a uloží graf
+> `simulink_overeni.png`. Výsledky jsou v kap. 10 tohoto návodu.
+>
+> Tlačítko **Tune** v bloku PID Controller potřebuje *Simulink Control
+> Design*, který na tomhle PC chybí (je tu jen Simulink a Control System
+> Toolbox). Parametry jsou proto navržené ve skriptu `nacti_data.m` a
+> Simulink slouží k ověření návrhu se saturací — doinstaluj si ho přes
+> Add-Ons, pokud chceš projít i ladění posuvníky.
 
 Skripta vedou návrh **v Simulinku**, ne z příkazové řádky:
 
@@ -356,13 +373,15 @@ pidParameters.tTn := T#90S;
 pidParameters.tTv := T#0S;
 ```
 
-Původní hodnoty byly `fKp := 10` a `tTn := T#20S` — zhruba pětkrát větší
-zesílení a čtyřikrát rychlejší integrace, než soustava snese. Odpovídá to
-i komentáři v kódu, že „rychlejší I kmitá".
+Původní hodnoty byly `fKp := 10` a `tTn := T#20S`. Simulace v kap. 10
+ukazuje, že na modelu nejsou nestabilní — jsou rychlejší, ale s menší
+rezervou stability a s větším přenosem šumu na topení. Volba mezi nimi je
+kompromis, který rozhodne ověřovací měření (kap. 8).
 
 D složka zůstává vypnutá: šum čidla má směrodatnou odchylku 0,296 °C a
 derivace by ho pustila rovnou na akční veličinu.
 
+<<<<<<< HEAD
 ## 10. Test regulátoru na soustavě
 
 Do téhle chvíle je regulátor ověřený jen na modelu. Tohle je zkouška, která
@@ -431,3 +450,45 @@ nechat teplotu ustálit na 60 °C a pak krátce otevřít napouštěcí ventil.
 Přiteče studená voda, teplota klesne a regulátor ji musí sám vrátit zpátky
 na 60 °C bez trvalé odchylky. Do zprávy je to dobrý obrázek.
 
+=======
+## 10. Ověření v Simulinku (8. 12. 2026)
+
+Spuštěno `simulink_regulator.m`: smyčka PID Controller (Ideal, PI, Limit
+output 0..100, anti-windup Clamping) → Saturation 0..100 → identifikovaná
+soustava. Skok žádané teploty z 24,7 na 70 °C (teplota várky
+v `BatchSequencer`).
+
+![Ověření v Simulinku](simulink_overeni.png)
+
+| parametry | Kp | Tn | překmit | ustálení do ±1 °C | max. výkon | bezpečnost v zesílení | šum čidla → výkon |
+|---|---|---|---|---|---|---|---|
+| **nové** (identifikace, lambda = 30 s) | 1,8 | 90 s | 0 % | 116 s | 84 % | 16,3 | 0,5 % |
+| původní (odhad) | 10 | 20 s | 0 % | 37 s | 100 % | 2,8 | 3,0 % |
+
+Kritické zesílení soustavy je Ku = 29,7 (perioda kmitů 12,6 s).
+
+Pro srovnání další ladění na stejném modelu:
+
+| ladění | Kp | Tn | překmit | ustálení | GM |
+|---|---|---|---|---|---|
+| lambda = 15 s | 3,28 | 90 s | 0 % | 156 s | 8,9 |
+| lambda = 10 s | 4,52 | 90 s | 0 % | 158 s | 6,5 |
+| lambda = 6 s | 6,49 | 90 s | 0 % | 144 s | 4,5 |
+| Kp = 5, Tn = 60 s | 5 | 60 s | 0 % | 92 s | 5,8 |
+| `pidtune` | 0,76 | 35 s | 13 % | 266 s | 37,6 |
+
+**Co z toho plyne:**
+
+- Při skoku o 45 °C je akční zásah dlouho v saturaci (100 %). Lambda
+  ladění předpokládá lineární smyčku bez saturace, proto větší Kp s Tn = τ
+  odezvu **nezrychlí** — o konci náběhu rozhoduje integrační složka.
+- Původní parametry jsou na modelu nejrychlejší a bez překmitu, ale mají
+  nejmenší rezervu (zesílení soustavy smí vzrůst jen 2,8×, např. při menší
+  hladině vody je soustava rychlejší) a šum čidla rozkmitává topení o ±3 %.
+- Nové parametry jsou pomalejší, ale velmi robustní, s klidným akčním
+  zásahem. Pro pasterizaci, kde je překročení teploty nepřípustné (mez
+  95 °C) a 2 minuty náběhu proti celé várce nehrají roli, je to obhajitelná
+  volba.
+- Rozhodnutí potvrdí **ověřovací měření** na simulátoru (kap. 8): natočit
+  ve Scope várku s oběma sadami parametrů a porovnat s grafem výše.
+>>>>>>> b555c648df5eec909c9ba04024dd0e46ff652874

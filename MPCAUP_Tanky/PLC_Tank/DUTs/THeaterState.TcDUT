@@ -12,7 +12,10 @@ STRUCT
 	GenErr : BOOL; //signalisation: error occured
 
 	HeatingPower : REAL;
-	
+
+	MixRequired : BOOL; //water is hot - mixer has to run (forced run of the mixer)
+	Interlock : BOOL; //heating blocked - mixing required but mixer does not run
+
 
 END_STRUCT
 END_TYPE
