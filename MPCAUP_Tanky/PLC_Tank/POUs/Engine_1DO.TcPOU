@@ -6,6 +6,7 @@ VAR_INPUT
 	iRunning : BOOL;
 	iError : BOOL;
 	iSecImp : BOOL;
+	iForceRun : BOOL; //process interlock - engine has to run regardless of mode (e.g. mixer while the water is hot)
 END_VAR
 VAR_OUTPUT
 	oRun : BOOL;
@@ -36,10 +37,11 @@ END_VAR
         ioEngStruct.State.RT := ioEngStruct.State.RT + 1;
     END_IF;
 
-    // operator can preset running time (e.g. after service) - positive value is taken over once
-    IF ioEngStruct.Cmd.SetRT > 0 THEN
+    // operator can preset running time (e.g. after service) - value >= 0 is taken over once, then SetRT returns to -1
+    // (zadani tab. 2 - 0 is a valid preset, e.g. after replacing the motor)
+    IF ioEngStruct.Cmd.SetRT >= 0 THEN
         ioEngStruct.State.RT := ioEngStruct.Cmd.SetRT;
-        ioEngStruct.Cmd.SetRT := 0;
+        ioEngStruct.Cmd.SetRT := -1;
     END_IF;
 {endregion}
 
@@ -95,6 +97,17 @@ END_VAR
     //AutoRequest shouldn't be reseted to false state
     IF ioEngStruct.State.AutCtrl THEN
         ioEngStruct.State.RunOut := ioEngStruct.Cmd.Req2RunAutCtrl AND ioEngStruct.State.MayAutoRun;
+    END_IF;
+{endregion}
+
+{region "ForcedRun"}
+    // process interlock has priority over manual and automatic commands (TurnOffMan, Req2RunAutCtrl = FALSE)
+    // an error still stops the engine - the safe state of the device itself wins (region Error states)
+    // after the interlock is released: automatic mode follows Req2RunAutCtrl again,
+    // manual mode keeps the engine running until the operator turns it off (bumpless)
+    ioEngStruct.State.ForcedRun := iForceRun AND NOT ioEngStruct.State.GenErr;
+    IF ioEngStruct.State.ForcedRun THEN
+        ioEngStruct.State.RunOut := TRUE;
     END_IF;
 {endregion}
 

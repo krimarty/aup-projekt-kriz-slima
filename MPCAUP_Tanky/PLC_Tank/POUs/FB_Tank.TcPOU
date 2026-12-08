@@ -600,6 +600,25 @@ END_VAR
                           </o>
                           <o>
                             <o n="Operand" t="Operand">
+                              <v n="Operand">"TankData.Heater.State.MixRequired"</v>
+                              <v n="Type">"BOOL"</v>
+                              <v n="Comment">""</v>
+                              <v n="SymbolComment">""</v>
+                              <v n="Address">""</v>
+                              <o n="Flags" t="Flags">
+                                <v n="Flags">0</v>
+                                <v n="Fixed">false</v>
+                                <v n="Extensible">false</v>
+                              </o>
+                              <v n="LValue">false</v>
+                              <v n="Boolean">true</v>
+                              <v n="IsInstance">false</v>
+                              <v n="Id">701L</v>
+                            </o>
+                            <v n="Id">700L</v>
+                          </o>
+                          <o>
+                            <o n="Operand" t="Operand">
                               <v n="Operand">"TankData.Mixer"</v>
                               <v n="Type">"TEngine"</v>
                               <v n="Comment">""</v>
@@ -623,9 +642,11 @@ END_VAR
                             <v>iRunning</v>
                             <v>iError</v>
                             <v>iSecImp</v>
+                            <v>iForceRun</v>
                             <v>ioEngStruct</v>
                           </l2>
                           <l2 n="Types" cet="String">
+                            <v>BOOL</v>
                             <v>BOOL</v>
                             <v>BOOL</v>
                             <v>BOOL</v>
@@ -1193,6 +1214,25 @@ END_VAR
                           </o>
                           <o>
                             <o n="Operand" t="Operand">
+                              <v n="Operand">"TankData.Mixer.State.Run"</v>
+                              <v n="Type">"BOOL"</v>
+                              <v n="Comment">""</v>
+                              <v n="SymbolComment">""</v>
+                              <v n="Address">""</v>
+                              <o n="Flags" t="Flags">
+                                <v n="Flags">0</v>
+                                <v n="Fixed">false</v>
+                                <v n="Extensible">false</v>
+                              </o>
+                              <v n="LValue">false</v>
+                              <v n="Boolean">true</v>
+                              <v n="IsInstance">false</v>
+                              <v n="Id">703L</v>
+                            </o>
+                            <v n="Id">702L</v>
+                          </o>
+                          <o>
+                            <o n="Operand" t="Operand">
                               <v n="Operand">"TankData.Heater"</v>
                               <v n="Type">"THeater"</v>
                               <v n="Comment">""</v>
@@ -1214,10 +1254,12 @@ END_VAR
                         <o n="InputParam" t="ParamList">
                           <l2 n="Names" cet="String">
                             <v>iWaterTemp</v>
+                            <v>iMixerRunning</v>
                             <v>ioHeatStruct</v>
                           </l2>
                           <l2 n="Types" cet="String">
                             <v>REAL</v>
+                            <v>BOOL</v>
                             <v>THeater[REF]</v>
                           </l2>
                         </o>

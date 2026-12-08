@@ -12,7 +12,7 @@ VAR
 
 	// Parametry receptury
 	FillLevel : REAL := 1.5;		// m (rozsah cidla 0..2 m)
-	ReqTemp : REAL := 60.0;			// °C (nad 40 °C musi bezet michadlo, jinak simulator znici varku)
+	ReqTemp : REAL := 70.0;			// °C (nad 40 °C musi bezet michadlo, jinak simulator znici varku)
 	MixTime : TIME := T#20S;		// doba domichani po dosazeni teploty
 	DrainLevel : REAL := 0.03;		// m - hladina povazovana za prazdnou nadrz
 
