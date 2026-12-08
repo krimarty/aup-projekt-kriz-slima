@@ -148,11 +148,12 @@ Stejný princip jako u ventilu: povel k běhu versus skutečná zpětná vazba
 > **Proč ohřev nemá SUF.** Ventil i motor mají zpětnou vazbu, která musí do
 > určité doby dorazit — buď dojel, nebo ne. Topení žádnou takovou vazbu nemá,
 > topí se plynule a teplota roste postupně. Místo poruchy rozběhu má proto
-> hlídání horní meze: když teplota přesáhne 95 °C na dobu delší než 1 s,
-> sepne `ThresholdTimer` a ohřev se odstaví.
+> hlídání horní meze: když teplota přesáhne 90 °C na dobu delší než 1 s,
+> sepne `ThresholdTimer` a ohřev se odstaví. Porucha se uvolní sama po
+> vychladnutí pod 85 °C; mez je pod zničujícími 95 °C s rezervou.
 
-V automatu drží teplotu PID regulátor s parametry `Kp = 1,8` a `Tn = 90 s`
-(návrh je popsaný v `Identifikace/POSTUP.md`). V ručním režimu se zadává
+V automatu drží teplotu PID regulátor s parametry `Kp = 3,5` a `Tn = 50 s`
+(návrh je popsaný v `Identifikace/POSTUP.md`, kap. 12). V ručním režimu se zadává
 přímo topný výkon v procentech.
 
 ---
@@ -244,6 +245,18 @@ Ovládá celou várku: napouštění → ohřev s mícháním → domíchání �
 | **STOP** | `bStop` | zastaví všechny fáze a vrátí sekvenci do výchozího stavu |
 | **Cyclic** | `bCyclic` | přepne opakování — po dokončení várky se hned spustí další |
 | kontrolka **cyclic mode** | `bCyclic` | svítí, když je opakování zapnuté |
+| **Dávek: %d** | `BatchCount` | počet dokončených várek od posledního nulování (jen čtení) |
+| **Res. count** | `bResetCount` | vynuluje čítač dokončených várek |
+
+Pod panelem Batch sequence je ještě panel **Výrobní příkaz** se třemi poli:
+
+| prvek | proměnná | co udělá |
+|---|---|---|
+| **Objedn.: %.0f l** | `OrderLitres` | požadované množství produktu; `0` = bez limitu |
+| **Cíl: %d dávek** | `BatchTarget` | spočítaný počet várek potřebný na objednávku (jen čtení) |
+| **Zbývá: %.0f l** | `RemainLitres` | kolik z objednávky ještě není vyrobeno (jen čtení) |
+
+Zapisovat se dá jen do pole **Objedn.**, zbylá dvě dopočítává PLC.
 
 ### Co se stane po stisku START
 
@@ -251,16 +264,57 @@ Ovládá celou várku: napouštění → ohřev s mícháním → domíchání �
 |---|---|---|
 | 1 | přepne všechny čtyři fáze do **AUT** | — |
 | 2 | spustí **napouštění** na 1,5 m | Done napouštění |
-| 3 | spustí **ohřev na 60 °C a současně míchání** | Done ohřevu |
+| 3 | spustí **ohřev na 70 °C a současně míchání** | Done ohřevu |
 | 4 | **domíchání** po dobu 20 s | doběhnutí časovače |
 | 5 | spustí **vypouštění** na 0,03 m | Done vypouštění |
 | 6 | zastaví míchadlo | — |
-| 7 | při zapnutém Cyclic zpět na krok 2, jinak konec | — |
+| 7 | přičte jedničku k čítači dávek; při splněné objednávce **skončí**, jinak při zapnutém Cyclic zpět na krok 2 | — |
 
 > **Proč se míchá už během ohřevu.** Nad 40 °C musí míchadlo běžet, jinak
 > simulátor várku znehodnotí. Proto krok 3 spouští ohřev i míchání najednou
 > a míchání dostane prakticky nekonečnou dobu běhu — není to doba míchání,
 > ale pokyn „běž, dokud tě nezastavím". Skutečné domíchání odměřuje až krok 4.
+
+### Výrobní příkaz v litrech
+
+Obsluha nemusí počítat várky. Do pole **Objedn.** zadá, kolik litrů produktu
+potřebuje, a sekvence si sama spočítá, kolik várek na to udělá — a po poslední
+sama skončí, i když je zapnutý Cyclic.
+
+Převod vychází z geometrie nádrže: **jeden metr hladiny je 1000 litrů**.
+Nádrž se vypouští na `Drain level`, takže jedna várka vydá
+
+```
+Cíl = ceil( Objedn. / (1000 · (Fill level − Drain level)) )
+```
+
+Při receptuře 1,5 m / 0,03 m je to **1470 l na várku**, tedy například:
+
+| Objedn. | Fill level | vydatnost várky | Cíl | skutečně vyrobeno |
+|---|---|---|---|---|
+| 0 l | 1,5 m | 1470 l | bez limitu | podle Cyclic |
+| 4 410 l | 1,5 m | 1470 l | 3 | 4 410 l |
+| 5 000 l | 1,5 m | 1470 l | 4 | 5 880 l |
+| 5 000 l | 2,0 m | 1970 l | 3 | 5 910 l |
+
+Zaokrouhluje se **nahoru** — zařízení umí vyrobit jen celé várky a objednávka
+se nedodává nedoplněná. Operátor tedy musí počítat s přebytkem až o jednu
+várku; pokud to nevyhovuje, musí si zvolit hladinu tak, aby objednávka vyšla
+beze zbytku.
+
+Pole **Cíl** a **Zbývá** se přepočítávají průběžně, ještě než se várka spustí.
+Změna objednávky nebo hladiny je na nich vidět okamžitě, takže si operátor může
+výsledek zkontrolovat před stiskem START.
+
+**Zadání další objednávky:** přepsat pole Objedn. a dát START. Čítač dávek se
+při startu už splněné objednávky sám vynuluje, takže se nemusí mačkat
+Res. count. Hodnota `0` v poli Objedn. omezení vypne a sekvence se chová jako
+dřív, tedy podle Cyclic.
+
+> **Pozor:** omezení platí jen pro **dokončené** várky. Várka zrušená
+> tlačítkem STOP nebo zastavená poruchou se do objednávky nepočítá, protože se
+> nedostane až do posledního kroku. Po poruše tedy zbývající množství zůstane
+> k výrobě, což je správně.
 
 ### Reakce na poruchu
 
@@ -314,33 +368,66 @@ tlačítkem STOP**, a to až po odstranění příčiny. Samo se to nerozjede.
 
 ---
 
-## 7. Co vizualizace neumí
+## 7. Číselné hodnoty a parametry receptury
 
-Tohle patří do manuálu stejně jako to, co umí — operátor musí vědět, kde
-je hranice.
+Kromě tlačítek a kontrolek má vizualizace i číselná pole. Jsou dvě skupiny,
+které se chovají jinak, a je důležité je nezaměnit.
 
-**Vizualizace nezobrazuje žádné číselné hodnoty.** Není na ní vidět:
+### Co se jen zobrazuje (do těchto polí se psát nedá)
 
-- výška hladiny
-- teplota vody
-- aktuální topný výkon
-- odměřený čas míchání
+| Pole | Proměnná | Co to je |
+|---|---|---|
+| Bargraf teploty | `Heating.WaterTemp` | změřená teplota vody, 0–100 °C |
+| Výška hladiny | `Filling.WaterLevel` | změřená hladina v metrech |
+| Topný výkon | `Heater.State.HeatingOut` | co regulátor právě posílá na ohřev, 0–100 % |
+| Odměřený čas míchání | `Mixing.ElapsedTimeSec` | kolik sekund už mixér běží |
+| Žádaná teplota (automat) | `Heater.ParamHeatingSetPointAutomat` | setpoint, který do regulátoru zapsala fáze Heating |
+| Dávek | `BatchSequencer.BatchCount` | počet dokončených várek od posledního nulování |
+| Cíl | `BatchSequencer.BatchTarget` | kolik várek je potřeba na zadanou objednávku |
+| Zbývá | `BatchSequencer.RemainLitres` | kolik litrů z objednávky ještě není vyrobeno |
 
-**Vizualizace neumožňuje zadat parametry receptury.** Cílová hladina, cílová
-teplota, doba míchání ani mez pro vypuštění se z obrazovky nastavit nedají.
+Poslední řádek je pro ladění regulátoru nejcennější: vedle sebe vidíš žádanou
+teplotu, změřenou teplotu a výkon, takže regulační odchylku i saturaci poznáš
+přímo z obrazovky a nemusíš kvůli tomu otevírat online pohled na proměnné.
 
-Operátor tedy z vizualizace pozná **stav** technologie (co běží, co je hotové,
-kde je porucha), ale ne její **hodnoty**. Měřené veličiny i parametry se dnes
-musí sledovat a nastavovat v online pohledu na proměnné ve vývojovém prostředí,
-případně zaznamenávat v TwinCAT Scope.
+### Co se dá zadávat
 
-> **Námět na rozšíření.** Doplnit do vizualizace bargraf hladiny, číselné
-> zobrazení teploty a topného výkonu a editovatelná pole pro parametry
-> receptury. Všechny potřebné proměnné v programu existují
-> (`Filling.WaterLevel`, `Heating.WaterTemp`, `Heater.State.HeatingOut`,
-> `BatchSequencer.FillLevel`, `ReqTemp`, `MixTime`, `DrainLevel`) — chybí
-> jen prvky na obrazovce. Je to nejlevnější a nejviditelnější vylepšení,
-> které tahle vizualizace může dostat.
+| Pole | Proměnná | Platí pro |
+|---|---|---|
+| Cílová hladina | `Filling.ParamFillLevel` | ruční spuštění fáze Filling |
+| Cílová teplota | `Heating.ParamReqTemp` | ruční spuštění fáze Heating |
+| Doba míchání | `Mixing.ParamTimeSec` | ruční spuštění fáze Mixing |
+| Ruční výkon ohřevu | `Heater.ParamHeatingPowerManual` | Heater v režimu MAN |
+| Fill level | `BatchSequencer.FillLevel` | receptura automatické várky |
+| Req. temp | `BatchSequencer.ReqTemp` | receptura automatické várky |
+| Drain level | `BatchSequencer.DrainLevel` | receptura automatické várky |
+| Objedn. | `BatchSequencer.OrderLitres` | výrobní příkaz v litrech, `0` = bez limitu |
+
+**Pozor na rozdíl mezi oběma polovinami téhle tabulky.** Horní čtyři pole patří
+jednotlivým modulům a použijí se, když fázi nebo zařízení spustíš ručně. Spodní
+čtyři patří sekvenceru a přepíšou parametry fází ve chvíli, kdy se várka rozjede.
+Když tedy nastavíš `Heating.ParamReqTemp` na 80 °C a pak zmáčkneš START várky,
+ohřev pojede na teplotu ze `BatchSequencer.ReqTemp`, ne na tu tvoji.
+
+Hodnotu zadáš kliknutím do pole, přepsáním a potvrzením klávesou Enter. Dokud
+Enter nezmáčkneš, v PLC se nezměnilo nic.
+
+### Co na obrazovce pořád není
+
+- **Doba míchání pro automatickou várku** (`BatchSequencer.MixTime`). Fill
+  level, Req. temp i Drain level editovat lze, doba míchání ne — ta se dá
+  změnit jen v deklaraci programu nebo v online pohledu. Je to jediný parametr
+  receptury, který se z vizualizace nastavit nedá.
+- **Parametry regulátoru** (`fKp`, `tTn`, `tTv`). To je správně — ladění
+  regulátoru není operátorská činnost.
+- **Žádná mez ani kontrola zadaných hodnot.** Do pole Req. temp se dá napsat
+  i 200 °C. Ohřev pak pojede na plný výkon až do zásahu hlídače 90 °C
+  (viz kapitola 3.3). Zadané hodnoty si musí operátor zkontrolovat sám.
+  Výjimkou je pole **Objedn.**, které má nastavený rozsah 0 až 50 000 l.
+
+> **Námět na rozšíření.** Doplnit editovatelné pole i pro `MixTime` a k polím
+> receptury přidat omezení rozsahu, aby se nesmyslná hodnota nedala zadat
+> vůbec.
 
 ---
 
@@ -363,3 +450,4 @@ případně zaznamenávat v TwinCAT Scope.
 | START | Batch sequence | spustit celou várku |
 | STOP | Batch sequence | zastavit várku, návrat do výchozího stavu |
 | Cyclic | Batch sequence | opakovat várku stále dokola |
+| Res. count | Batch sequence | vynulovat čítač dokončených várek |

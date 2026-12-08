@@ -1,0 +1,566 @@
+% =====================================================================
+%  Kapitola: Vizualizace / Manual - navod k pouziti pro operatora
+%  Vlozit do hlavniho dokumentu prikazem:  \input{kap_manual}
+%  Potrebne balicky: tabularx, array, float, enumitem, graphicx
+% =====================================================================
+
+\section{Vizualizace a manuál pro operátora}
+
+Vizualizace \texttt{Visualization.TcVIS} je jediné operátorské rozhraní
+k~technologii. Tato kapitola popisuje všechny její ovládací prvky a postupy
+obsluhy.
+
+\subsection{Proč jsou panely tři různé druhy}
+
+Řízení je rozdělené do tří vrstev podle ISA-88 a~každá vrstva má na obrazovce
+vlastní druh panelu. Tohle je klíč k~celé vizualizaci -- bez něj vypadají
+tlačítka jako nahodilá směs.
+
+\begin{table}[H]
+\centering
+\caption{Tři vrstvy řízení a~jejich panely}
+\label{tab:vrstvy}
+\small
+\begin{tabularx}{\textwidth}{p{2.6cm}p{2.6cm}Xp{3.4cm}}
+\hline
+\textbf{Vrstva} & \textbf{Co řídí} & \textbf{Panely} &
+  \textbf{Typická tlačítka} \\ \hline
+řídicí modul & jeden kus zařízení &
+  Filling Valve, Draining Valve, Mixer, Heater &
+  Open / Close, On / Off, Res. SUF \\ \hline
+modul zařízení (fáze) & jeden krok procesu, který trvá &
+  Phase Filling, Heating, Mixing, Draining &
+  Start / Stop / Pause / Resume, Res. Done \\ \hline
+sekvence & celou várku & Batch sequence &
+  START / STOP / Cyclic \\ \hline
+\end{tabularx}
+\end{table}
+
+Rozdíl mezi první a~druhou vrstvou je podstatný:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \textbf{Řídicí modul nemá rozpracovanost.} Ventil je otevřený, nebo
+        zavřený. Nedá se „pozastavit“, proto na jeho panelu žádné \emph{Pause}
+        není.
+  \item \textbf{Fáze rozpracovanost má.} Míchání má odměřeno 12 z~20 sekund,
+        napouštění je na 1,2 z~1,5 metru. Proto má fáze plný stavový model
+        a~tlačítka \emph{Pause} a~\emph{Resume}, která tu rozpracovanost
+        zmrazí a~zase rozjedou.
+\end{itemize}
+
+Vrstvy na sebe navazují: sekvence velí fázím, fáze velí modulům, moduly velí
+výstupům. Každá vrstva může být nezávisle přepnuta do ručního režimu.
+
+\subsection{AUT a MAN -- kdo zrovna velí}
+
+Tato dvojice je na \textbf{každém} panelu a~je to nejdůležitější ovládací prvek
+celé vizualizace. Určuje, čí povely bude daný blok poslouchat.
+
+\begin{table}[H]
+\centering
+\caption{Přepínání vlastnictví řízení}
+\label{tab:autman}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{3.2cm}X}
+\hline
+\textbf{Tlačítko} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+\textbf{AUT} & \texttt{Cmd.AutCtrl} &
+  řízení převezme nadřazená vrstva (sekvence nebo fáze) \\ \hline
+\textbf{MAN} & \texttt{Cmd.ManCtrl} &
+  řízení převezme operátor tlačítky na panelu \\ \hline
+\end{tabularx}
+\end{table}
+
+Pod každým z~nich je kontrolka (\texttt{State.AutCtrl},
+\texttt{State.ManCtrl}), která ukazuje, \textbf{který režim je právě aktivní}.
+Svítit má vždy právě jedna.
+
+\paragraph{Ruční tlačítka fungují jen v~režimu MAN.} Když je blok v~AUT,
+tlačítka Open, Close, On, Off, Start, Stop se dají zmáčknout, ale blok je
+ignoruje. To je nejčastější důvod, proč „to nereaguje“.
+
+Přepnutí do MAN je také způsob, jak za běhu várky zasáhnout do jednoho
+zařízení, aniž by se zastavovala celá sekvence.
+
+\subsection{Panely řídicích modulů}
+
+\subsubsection{Filling Valve a~Draining Valve}
+
+\begin{table}[H]
+\centering
+\caption{Panel ventilu}
+\label{tab:ventil}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{3.6cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+\multicolumn{3}{l}{\textit{Tlačítka}} \\ \hline
+AUT / MAN & \texttt{Cmd.AutCtrl} / \texttt{Cmd.ManCtrl} & přepnutí režimu \\ \hline
+\textbf{Open} & \texttt{Cmd.OpenMan} & povel otevřít \\ \hline
+\textbf{Close} & \texttt{Cmd.CloseMan} & povel zavřít \\ \hline
+\textbf{Res. SUF} & \texttt{Cmd.ResetSUF} &
+  zruší poruchu rozběhu a~odblokuje ventil \\ \hline
+\multicolumn{3}{l}{\textit{Kontrolky}} \\ \hline
+pod AUT / MAN & \texttt{State.AutCtrl} / \texttt{State.ManCtrl} &
+  aktivní režim \\ \hline
+vedle Open & \texttt{State.OpenOut} & je aktivní \emph{povel} otevřít \\ \hline
+vedle Close & \texttt{State.CloseOut} & je aktivní \emph{povel} zavřít \\ \hline
+\textbf{Opened} & \texttt{State.Open} &
+  koncový spínač hlásí \emph{otevřeno} \\ \hline
+\textbf{Closed} & \texttt{State.Closed} &
+  koncový spínač hlásí \emph{zavřeno} \\ \hline
+\textbf{SUF} & \texttt{State.StartupFail} &
+  ventil nedojel do polohy včas \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Rozdíl mezi OpenOut a~Opened je celý smysl tohoto bloku.}
+\texttt{OpenOut} je to, co ventilu \emph{poroučíme}. \texttt{Opened} je to, co
+o~sobě ventil \emph{hlásí} koncovým spínačem. Když se tyto dvě věci dlouho
+neshodují, je něco špatně -- a~právě to hlídá SUF.
+
+\paragraph{Jak vzniká SUF (Start-Up Fail, porucha rozběhu).} Jakmile je povel
+otevřít aktivní, povel zavřít není aktivní a~zpětná vazba „otevřeno“
+nepřichází, rozběhne se časovač \texttt{OpenFailTimer} nastavený na
+\texttt{Time2Open} (12\,s). Když doběhne dřív, než dorazí zpětná vazba,
+nastaví se \texttt{StartupFail}, ventil se odstaví a~sám se už nerozjede.
+Totéž zrcadlově pro zavírání. Je to ochrana proti tichému selhání: zaseklý
+ventil nebo utržená zpětná vazba by jinak zůstaly nepovšimnuté a~sekvence by
+čekala donekonečna.
+
+\paragraph{Kvitování poruchy.} Odstranit příčinu, pak \textbf{Res. SUF}. Dokud
+SUF svítí, ventil nereaguje ani na ruční povely.
+
+Filling Valve má navíc kontrolky \texttt{OpenOut} a~\texttt{CloseOut} vedle
+tlačítek Open a~Close, Draining Valve je nemá. Je to nesymetrie vizualizace, ne
+rozdíl v~chování -- oba ventily jsou instance téhož bloku \texttt{Valve\_2DO}.
+
+\subsubsection{Mixer}
+
+\begin{table}[H]
+\centering
+\caption{Panel míchadla}
+\label{tab:mixer}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{3.6cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+AUT / MAN & \texttt{Cmd.AutCtrl} / \texttt{Cmd.ManCtrl} & přepnutí režimu \\ \hline
+\textbf{On} & \texttt{Cmd.TurnOnMan} & zapne míchadlo \\ \hline
+\textbf{Off} & \texttt{Cmd.TurnOffMan} & vypne míchadlo \\ \hline
+\textbf{Res. SUF} & \texttt{Cmd.ResetSUF} & zruší poruchu rozběhu \\ \hline
+\textbf{Run} & \texttt{State.Run} &
+  míchadlo se točí (zpětná vazba od motoru) \\ \hline
+\textbf{Error} & \texttt{State.Err} & porucha hlášená ze zařízení \\ \hline
+\textbf{SUF} & \texttt{State.StartUpFail} &
+  motor se po zapnutí nerozběhl do 5\,s \\ \hline
+\end{tabularx}
+\end{table}
+
+Stejný princip jako u~ventilu: povel k~běhu proti skutečné zpětné vazbě
+\texttt{Run}.
+
+\paragraph{Míchadlo se může rozběhnout samo.} Nad 38\,$^\circ$C je míchání
+technologicky povinné a~řídicí modul ohřevu si je vynutí bez ohledu na režim
+i~na to, co obsluha nastavila. Není to porucha ani chyba vizualizace. Zároveň
+platí obrácená blokace: dokud se při horké vodě míchadlo netočí, ohřev je
+vypnutý -- v~ručním režimu ho pak musí obsluha zapnout znovu.
+
+\subsubsection{Heater}
+
+\begin{table}[H]
+\centering
+\caption{Panel ohřevu}
+\label{tab:heater}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{3.6cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+AUT / MAN & \texttt{Cmd.AutCtrl} / \texttt{Cmd.ManCtrl} &
+  v~AUT drží teplotu PID regulátor, v~MAN se zadává výkon ručně \\ \hline
+\textbf{On} & \texttt{Cmd.TurnOnMan} & povolí ohřev \\ \hline
+\textbf{Off} & \texttt{Cmd.TurnOffMan} & zakáže ohřev \\ \hline
+\textbf{Enabled} & \texttt{State.EnableOut} & ohřev je povolen \\ \hline
+\textbf{Error} & \texttt{State.Err} & překročena teplotní mez \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Proč ohřev nemá SUF.} Ventil i~motor mají zpětnou vazbu, která musí
+do určité doby dorazit -- buď dojel, nebo ne. Topení žádnou takovou vazbu nemá,
+topí se plynule a~teplota roste postupně. Místo poruchy rozběhu má proto
+hlídání horní meze: když teplota přesáhne 90\,$^\circ$C po dobu delší než 1\,s,
+sepne \texttt{ThresholdTimer} a~ohřev se odstaví. Porucha se uvolní sama po
+vychladnutí pod 85\,$^\circ$C. Mez je pod zničujícími 95\,$^\circ$C s~rezervou.
+
+V~automatickém režimu drží teplotu PID regulátor s~parametry $K_p = 3{,}5$
+a~$T_n = 50$\,s; návrh je popsaný v~kapitole \emph{Optimalizace regulačního
+děje}. V~ručním režimu se zadává přímo topný výkon v~procentech.
+
+\subsection{Panely fází}
+
+Všechny čtyři panely -- \textbf{Phase Filling}, \textbf{Phase Heating},
+\textbf{Phase Mixing} a~\textbf{Phase Draining} -- mají úplně stejnou sadu
+prvků. Liší se jen tím, jaký krok procesu řídí a~kdy hlásí hotovo.
+
+\begin{table}[H]
+\centering
+\caption{Panel fáze}
+\label{tab:fazepanel}
+\small
+\begin{tabularx}{\textwidth}{p{2.4cm}p{3.2cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+\multicolumn{3}{l}{\textit{Tlačítka}} \\ \hline
+AUT / MAN & \texttt{Cmd.AutCtrl} / \texttt{Cmd.ManCtrl} & přepnutí režimu \\ \hline
+\textbf{Start} & \texttt{Cmd.StartMan} & spustí krok \\ \hline
+\textbf{Stop} & \texttt{Cmd.StopMan} &
+  \emph{zruší} krok, rozpracovanost se zahodí \\ \hline
+\textbf{Pause} & \texttt{Cmd.PauseMan} &
+  \emph{pozastaví} krok, rozpracovanost zůstane \\ \hline
+\textbf{Resume} & \texttt{Cmd.ResumeMan} & pokračuje tam, kde se přestalo \\ \hline
+\textbf{Res. Done} & \texttt{Cmd.ResetDone} &
+  potvrdí dokončení a~vrátí fázi do klidu \\ \hline
+\multicolumn{3}{l}{\textit{Kontrolky}} \\ \hline
+pod AUT / MAN & \texttt{State.AutCtrl} / \texttt{State.ManCtrl} &
+  aktivní režim \\ \hline
+\textbf{Idle} & \texttt{State.Idle} & fáze je v~klidu a~čeká na povel \\ \hline
+\textbf{Run} & \texttt{State.Running} & krok právě probíhá \\ \hline
+\textbf{Pause} & \texttt{State.Paused} & krok je pozastavený \\ \hline
+\textbf{Done} & \texttt{State.Done} & krok byl dokončen \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Stavy fáze.} Přechody mezi stavy shrnuje
+tabulka~\ref{tab:prechody}; stavový diagram fáze napouštění je
+v~kapitole \emph{UML diagram}.
+
+\begin{table}[H]
+\centering
+\caption{Přechody mezi stavy fáze}
+\label{tab:prechody}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{3.4cm}X}
+\hline
+\textbf{Z~stavu} & \textbf{Do stavu} & \textbf{Čím} \\ \hline
+Idle & Running & Start \\ \hline
+Running & Paused & Pause \\ \hline
+Paused & Running & Resume \\ \hline
+Running & Idle + Done & splněná podmínka dokončení \\ \hline
+Running, Paused & Idle & Stop \\ \hline
+Done & (zhasne) & Res. Done, v~automatu další Start \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Rozdíl mezi Stop a~Pause.} \textbf{Pause zmrazí rozpracovanost, Stop
+ji zahodí.} U~míchání se odměřený čas přičítá jen tehdy, když fáze běží
+\emph{a}~motor se opravdu točí. Pause shodí \texttt{Running}, takže se čítač
+zastaví -- po Resume se pokračuje z~dvanácti sekund, ne od nuly. Stop vrátí fázi
+do Idle a~při dalším Startu se měří znovu celých dvacet. U~napouštění je
+rozpracovanost fyzická, tedy hladina v~nádrži: Pause zavře ventil, voda
+zůstane, Resume dopouští k~téže cílové hladině.
+
+\paragraph{Proč je potřeba Res. Done.} Kontrolka \textbf{Done drží}, dokud ji
+někdo nezhasne. Musí držet, protože na ni čeká sekvence -- kdyby zhasla
+v~okamžiku, kdy je cíle dosaženo, sekvence by ji mohla minout mezi dvěma cykly
+a~várka by se zasekla. V~ručním režimu ji zhasne operátor tlačítkem
+\textbf{Res. Done}, v~automatu ji zhasne další povel ke spuštění.
+
+\paragraph{Fáze potřebuje svá zařízení v~AUT.} Fáze nemá vlastní výstupy; svůj
+krok provádí tím, že poroučí řídicímu modulu. Phase Filling tedy nic neudělá,
+dokud není Filling Valve v~režimu AUT.
+
+\begin{table}[H]
+\centering
+\caption{Kdy která fáze hlásí Done}
+\label{tab:kdydone}
+\small
+\begin{tabularx}{\textwidth}{p{3.6cm}X}
+\hline
+\textbf{Fáze} & \textbf{Hotovo, když} \\ \hline
+Phase Filling & hladina dosáhla zadané hodnoty \\ \hline
+Phase Heating & teplota se udržela v~pásmu $\pm$1\,$^\circ$C okolo zadané
+  hodnoty po 20\,s \\ \hline
+Phase Mixing & doběhl zadaný čas míchání (počítá se jen skutečný chod motoru) \\ \hline
+Phase Draining & hladina klesla pod zadanou mez a~zůstala tam 5\,s \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Panel Batch sequence}
+
+Ovládá celou várku: napouštění $\rightarrow$ ohřev s~mícháním $\rightarrow$
+domíchání $\rightarrow$ vypouštění.
+
+\begin{table}[H]
+\centering
+\caption{Panel sekvence}
+\label{tab:batchpanel}
+\small
+\begin{tabularx}{\textwidth}{p{3.0cm}p{2.4cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+\textbf{START} & \texttt{bStart} & spustí várku od začátku \\ \hline
+\textbf{STOP} & \texttt{bStop} &
+  zastaví všechny fáze a~vrátí sekvenci do výchozího stavu \\ \hline
+\textbf{Cyclic} & \texttt{bCyclic} &
+  přepne opakování -- po dokončení várky se hned spustí další \\ \hline
+kontrolka \emph{cyclic mode} & \texttt{bCyclic} &
+  svítí, když je opakování zapnuté \\ \hline
+\textbf{Dávek} & \texttt{BatchCount} &
+  počet dokončených várek od posledního nulování (jen čtení) \\ \hline
+\textbf{Res. count} & \texttt{bResetCount} &
+  vynuluje čítač dokončených várek \\ \hline
+\end{tabularx}
+\end{table}
+
+Pod panelem Batch sequence je samostatný panel \textbf{Výrobní příkaz}
+(tabulka~\ref{tab:prikazpanel}). Zapisovat se dá jen do pole Objedn., zbylá
+dvě pole dopočítává PLC.
+
+\begin{table}[H]
+\centering
+\caption{Panel Výrobní příkaz}
+\label{tab:prikazpanel}
+\small
+\begin{tabularx}{\textwidth}{p{3.0cm}p{2.4cm}X}
+\hline
+\textbf{Prvek} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+\textbf{Objedn.} & \texttt{OrderLitres} &
+  požadované množství produktu v~litrech; \texttt{0} vypne omezení \\ \hline
+\textbf{Cíl} & \texttt{BatchTarget} &
+  spočítaný počet várek potřebný na objednávku (jen čtení) \\ \hline
+\textbf{Zbývá} & \texttt{RemainLitres} &
+  kolik litrů z~objednávky ještě není vyrobeno (jen čtení) \\ \hline
+\end{tabularx}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Co se stane po stisku START}
+\label{tab:postart}
+\small
+\begin{tabularx}{\textwidth}{p{1.1cm}Xp{3.6cm}}
+\hline
+\textbf{Krok} & \textbf{Co sekvence udělá} & \textbf{Čeká na} \\ \hline
+1 & přepne všechny čtyři fáze do \textbf{AUT} & -- \\ \hline
+2 & spustí \textbf{napouštění} na 1,5\,m & Done napouštění \\ \hline
+3 & spustí \textbf{ohřev na 70\,$^\circ$C a~současně míchání} & Done ohřevu \\ \hline
+4 & \textbf{domíchání} po dobu 20\,s & doběhnutí časovače \\ \hline
+5 & spustí \textbf{vypouštění} na 0,03\,m & Done vypouštění \\ \hline
+6 & zastaví míchadlo & -- \\ \hline
+7 & přičte jedničku k~čítači dávek; při splněné objednávce \textbf{skončí},
+    jinak se při zapnutém Cyclic vrátí na krok~2 & -- \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Proč se míchá už během ohřevu.} Nad 40\,$^\circ$C musí míchadlo
+běžet, jinak simulátor várku znehodnotí. Proto krok~3 spouští ohřev i~míchání
+najednou a~míchání dostane prakticky nekonečnou dobu běhu -- není to doba
+míchání, ale pokyn „běž, dokud tě nezastavím“. Skutečné domíchání odměřuje až
+krok~4.
+
+\subsubsection{Výrobní příkaz v~litrech}
+
+Obsluha nemusí počítat várky. Do pole \textbf{Objedn.} zadá, kolik litrů
+produktu potřebuje, a~sekvence si sama spočítá, kolik várek na to udělá --
+a~po poslední sama skončí, i~když je zapnutý Cyclic.
+
+Převod vychází z~geometrie nádrže: \textbf{jeden metr hladiny je 1000 litrů}
+(hmotnost vody v~modelu simulátoru je $m = 1000\,\mathrm{kg/m} \cdot h$).
+Nádrž se vypouští na \texttt{Drain level}, takže jedna várka vydá
+$V = 1000 \cdot (\mathit{FillLevel} - \mathit{DrainLevel})$ litrů a~potřebný
+počet várek je
+
+\begin{equation}
+N = \left\lceil \frac{Q}{1000 \cdot (h_{\mathrm{fill}} - h_{\mathrm{drain}})} \right\rceil ,
+\end{equation}
+
+kde $Q$ je objednané množství v~litrech. Při receptuře 1,5\,m / 0,03\,m je
+vydatnost várky 1470\,l.
+
+\begin{table}[H]
+\centering
+\caption{Přepočet objednávky na počet várek}
+\label{tab:prikaz}
+\small
+\begin{tabularx}{\textwidth}{p{2.0cm}p{2.0cm}p{2.6cm}p{1.6cm}X}
+\hline
+\textbf{Objedn.} & \textbf{Fill level} & \textbf{Vydatnost várky} &
+\textbf{Cíl} & \textbf{Skutečně vyrobeno} \\ \hline
+0\,l & 1,5\,m & 1470\,l & bez limitu & podle Cyclic \\ \hline
+4\,410\,l & 1,5\,m & 1470\,l & 3 & 4\,410\,l \\ \hline
+5\,000\,l & 1,5\,m & 1470\,l & 4 & 5\,880\,l \\ \hline
+5\,000\,l & 2,0\,m & 1970\,l & 3 & 5\,910\,l \\ \hline
+\end{tabularx}
+\end{table}
+
+Zaokrouhluje se \textbf{nahoru} -- zařízení umí vyrobit jen celé várky
+a~objednávka se nedodává nedoplněná. Obsluha tedy musí počítat s~přebytkem až
+o~jednu várku; pokud to nevyhovuje, musí zvolit hladinu tak, aby objednávka
+vyšla beze zbytku. Poslední dva řádky tabulky ukazují, že stejná objednávka
+při vyšší hladině potřebuje o~várku méně.
+
+Pole \textbf{Cíl} a~\textbf{Zbývá} se přepočítávají průběžně, ještě než se
+várka spustí, takže změna objednávky nebo hladiny je na nich vidět okamžitě
+a~obsluha si výsledek zkontroluje před stiskem START.
+
+Další objednávka se zadá přepsáním pole \textbf{Objedn.} a~stiskem START --
+čítač dávek se při startu už splněné objednávky sám vynuluje, takže se nemusí
+mačkat Res. count. Hodnota \texttt{0} omezení vypne a~sekvence se chová jako
+bez této funkce, tedy podle Cyclic.
+
+\paragraph{Počítají se jen dokončené várky.} Várka zrušená tlačítkem STOP nebo
+zastavená poruchou se do objednávky nepočítá, protože se nedostane až do
+posledního kroku sekvence. Po poruše tedy zbývající množství zůstane
+k~výrobě, což je žádané chování. Čítač není uložen v~persistentní paměti,
+takže restart PLC jej vynuluje.
+
+\paragraph{Reakce na poruchu.} Když během várky vznikne porucha některého
+zařízení, sekvence \textbf{zastaví napouštění a~ohřev, ale míchadlo nechá
+běžet} -- horká várka se musí míchat i~při poruše. Sekvence pak zůstane
+v~poruchovém stavu a~čeká. Dostat ji z~něj lze \textbf{jedině tlačítkem STOP},
+a~to až po odstranění příčiny. Samo se to nerozjede.
+
+\paragraph{Pauza se týká jednotlivé fáze, ne celé várky.} Pozastavit krok může
+operátor v~ručním režimu; běžící automatickou várku lze přerušit tlačítkem
+STOP, které ji ukončí. Je to záměr: přerušená dávka s~ohřátým a~nedomíchaným
+obsahem je z~hlediska jakosti produktu zmetek, takže se nepozastavuje, nýbrž
+ukončuje.
+
+\subsection{Číselné hodnoty a~parametry receptury}
+
+Kromě tlačítek a~kontrolek má vizualizace i~číselná pole. Jsou dvě skupiny,
+které se chovají jinak.
+
+\begin{table}[H]
+\centering
+\caption{Pole, která se jen zobrazují}
+\label{tab:zobrazeni}
+\small
+\begin{tabularx}{\textwidth}{p{4.0cm}p{5.2cm}X}
+\hline
+\textbf{Pole} & \textbf{Proměnná} & \textbf{Význam} \\ \hline
+bargraf teploty & \texttt{Heating.WaterTemp} & měřená teplota, 0--100\,$^\circ$C \\ \hline
+výška hladiny & \texttt{Filling.WaterLevel} & měřená hladina v~metrech \\ \hline
+topný výkon & \texttt{Heater.State.HeatingOut} & akční veličina, 0--100\,\% \\ \hline
+odměřený čas míchání & \texttt{Mixing.ElapsedTimeSec} & sekundy chodu míchadla \\ \hline
+žádaná teplota (automat) & \texttt{Heater.ParamHeatingSetPointAutomat} &
+  setpoint zapsaný fází ohřevu \\ \hline
+dávek & \texttt{BatchSequencer.BatchCount} &
+  počet dokončených várek \\ \hline
+cíl & \texttt{BatchSequencer.BatchTarget} &
+  počet várek na zadanou objednávku \\ \hline
+zbývá & \texttt{BatchSequencer.RemainLitres} &
+  nevyrobený zbytek objednávky v~litrech \\ \hline
+\end{tabularx}
+\end{table}
+
+Poslední řádek je pro sledování regulátoru nejcennější: vedle sebe je vidět
+žádaná teplota, měřená teplota a~výkon, takže regulační odchylku i~saturaci
+pozná obsluha z~obrazovky.
+
+\begin{table}[H]
+\centering
+\caption{Pole, která se dají zadávat}
+\label{tab:zadavani}
+\small
+\begin{tabularx}{\textwidth}{p{3.4cm}p{5.0cm}X}
+\hline
+\textbf{Pole} & \textbf{Proměnná} & \textbf{Platí pro} \\ \hline
+cílová hladina & \texttt{Filling.ParamFillLevel} & ruční spuštění fáze Filling \\ \hline
+cílová teplota & \texttt{Heating.ParamReqTemp} & ruční spuštění fáze Heating \\ \hline
+doba míchání & \texttt{Mixing.ParamTimeSec} & ruční spuštění fáze Mixing \\ \hline
+ruční výkon ohřevu & \texttt{Heater.ParamHeatingPowerManual} & Heater v~MAN \\ \hline
+Fill level & \texttt{BatchSequencer.FillLevel} & receptura automatické várky \\ \hline
+Req. temp & \texttt{BatchSequencer.ReqTemp} & receptura automatické várky \\ \hline
+Drain level & \texttt{BatchSequencer.DrainLevel} & receptura automatické várky \\ \hline
+Objedn. & \texttt{BatchSequencer.OrderLitres} & výrobní příkaz v~litrech \\ \hline
+\end{tabularx}
+\end{table}
+
+\paragraph{Pozor na rozdíl mezi oběma polovinami.} První čtyři pole patří
+jednotlivým modulům a~použijí se, když se fáze nebo zařízení spustí ručně.
+Poslední čtyři patří sekvenceru a~přepíšou parametry fází ve chvíli, kdy se várka
+rozjede. Nastaví-li tedy obsluha \texttt{Heating.ParamReqTemp} na 80\,$^\circ$C
+a~pak zmáčkne START várky, ohřev pojede na teplotu ze
+\texttt{BatchSequencer.ReqTemp}.
+
+Hodnota se zadá kliknutím do pole, přepsáním a~potvrzením klávesou Enter. Dokud
+se Enter nezmáčkne, v~PLC se nic nezměnilo.
+
+Pole \texttt{Objedn.} má nastaven povolený rozsah 0 až 50\,000\,l. U~ostatních
+polí receptury rozsah omezen není, protože zadané hodnoty jištěny jsou --
+teplotní ochrana ohřevu odstaví topení při 90\,$^\circ$C bez ohledu na to, co
+je zadáno jako žádaná teplota, a~hladinu omezuje rozsah snímače.
+
+Doba míchání automatické várky (\texttt{BatchSequencer.MixTime}) a~parametry
+regulátoru na obrazovce záměrně nejsou. Doba míchání je součástí receptury
+uložené v~programu a~ladění regulátoru není operátorská činnost -- obojí patří
+technologovi, ne obsluze.
+
+\subsection{Typické postupy}
+
+\paragraph{Ruční ovládání jednoho zařízení.}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item Na panelu zařízení stisknout \textbf{MAN} a~ověřit, že se rozsvítila
+        kontrolka pod MAN.
+  \item Ovládat tlačítky \textbf{Open / Close}, resp. \textbf{On / Off}.
+  \item Po skončení přepnout zpět na \textbf{AUT}, jinak zařízení nebude
+        reagovat na sekvenci.
+\end{enumerate}
+
+\paragraph{Ruční spuštění jednoho kroku procesu.}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item Na panelu fáze stisknout \textbf{MAN}.
+  \item Ověřit, že podřízená zařízení jsou v~\textbf{AUT}.
+  \item \textbf{Start}; rozsvítí se \textbf{Run}.
+  \item Po dosažení cíle zhasne Run a~rozsvítí se \textbf{Done}.
+  \item \textbf{Res. Done}, fáze se vrátí do \textbf{Idle}.
+\end{enumerate}
+
+\paragraph{Automatická várka.}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item Všechny čtyři fáze i~všechna zařízení přepnout na \textbf{AUT}.
+  \item Zkontrolovat parametry receptury (Fill level, Req. temp, Drain level).
+  \item V~panelu Batch sequence stisknout \textbf{START}.
+  \item Průběh sledovat na kontrolkách Run a~Done jednotlivých fází.
+  \item \textbf{Cyclic} zapnout, pokud má po dokončení hned začít další várka.
+\end{enumerate}
+
+\paragraph{Po poruše.}
+\begin{enumerate}[nosep,leftmargin=*]
+  \item Odstranit příčinu -- povolit zaseklý ventil, zrušit chybu zařízení.
+  \item Kvitovat \textbf{Res. SUF} na panelu daného zařízení; kontrolka SUF
+        zhasne.
+  \item Na panelu Batch sequence stisknout \textbf{STOP}, čímž se sekvence
+        vrátí do výchozího stavu.
+  \item Spustit znovu tlačítkem \textbf{START}.
+\end{enumerate}
+
+\subsection{Rychlý přehled všech tlačítek}
+
+\begin{table}[H]
+\centering
+\caption{Přehled ovládacích prvků}
+\label{tab:prehled}
+\small
+\begin{tabularx}{\textwidth}{p{2.4cm}p{3.4cm}X}
+\hline
+\textbf{Tlačítko} & \textbf{Kde} & \textbf{Co udělá} \\ \hline
+AUT & všude & řízení převezme nadřazená vrstva \\ \hline
+MAN & všude & řízení převezme operátor \\ \hline
+Open & ventily & otevřít \\ \hline
+Close & ventily & zavřít \\ \hline
+On & Mixer, Heater & zapnout \\ \hline
+Off & Mixer, Heater & vypnout \\ \hline
+Res. SUF & ventily, Mixer & kvitovat poruchu rozběhu \\ \hline
+Start & fáze & spustit krok \\ \hline
+Stop & fáze & zrušit krok, rozpracovanost se zahodí \\ \hline
+Pause & fáze & pozastavit krok, rozpracovanost zůstane \\ \hline
+Resume & fáze & pokračovat po pauze \\ \hline
+Res. Done & fáze & potvrdit dokončení, návrat do Idle \\ \hline
+START & Batch sequence & spustit celou várku \\ \hline
+STOP & Batch sequence & zastavit várku, návrat do výchozího stavu \\ \hline
+Cyclic & Batch sequence & opakovat várku stále dokola \\ \hline
+Res. count & Batch sequence & vynulovat čítač dokončených várek \\ \hline
+\end{tabularx}
+\end{table}

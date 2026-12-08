@@ -1,0 +1,475 @@
+% =====================================================================
+%  Kapitola: Program  (popis PLC programu - bloky + celkova logika)
+%  Vlozit do hlavniho dokumentu prikazem:  \input{kap_program}
+%  Potrebne balicky: tabularx, array, float, enumitem, graphicx
+% =====================================================================
+
+\section{Program}
+
+\subsection{Vztah k navržené technologii}
+
+Dokumentace v předchozích kapitolách popisuje \emph{navrženou} pasterizační
+jednotku -- dvouplášťový tank s redundantními snímači teploty a hladiny,
+průtokoměry, pH\,metrem, frekvenčním měničem míchadla a samostatným sanitačním
+okruhem CIP. Řídicí program se ale programuje proti \emph{zadanému} softwarovému
+simulátoru technologie (AUP.NET), který nabízí jen podmnožinu této
+instrumentace. Rozsah realizace je proto menší než rozsah návrhu a
+tabulka~\ref{tab:rozsah} říká, které prvky návrhu mají v programu svůj
+protějšek a které ne.
+
+\begin{table}[H]
+\centering
+\caption{Rozsah realizace proti navržené instrumentaci}
+\label{tab:rozsah}
+\small
+\begin{tabularx}{\textwidth}{p{4.6cm}p{2.2cm}X}
+\hline
+\textbf{Prvek návrhu} & \textbf{Realizováno} & \textbf{Poznámka} \\ \hline
+Napouštěcí ventil se servopohonem & ano & dvě cívky (otevřít/zavřít), dvě koncové polohy \\ \hline
+Vypouštěcí ventil se servopohonem & ano & totéž \\ \hline
+Motor míchadla & ano & spínání stykačem, zpětná vazba chodu \\ \hline
+Ohřev dvoupláště & ano & spojitý výkon 0--100\,\% \\ \hline
+Spojitý snímač hladiny & ano & rozsah 0--2\,m \\ \hline
+Snímač teploty obsahu & ano & rozsah 0--100\,$^\circ$C \\ \hline
+Redundantní snímače teploty a hladiny & ne & simulátor je nemá \\ \hline
+Limitní snímače horní a spodní hladiny & ne & nahrazeno mezí na spojitém snímači \\ \hline
+Průtokoměry, pH\,metr, snímač otáček & ne & simulátor je nemá \\ \hline
+Frekvenční měnič míchadla & ne & míchadlo je jen zapnuto/vypnuto \\ \hline
+Sanitační okruh CIP & ne & není součástí simulátoru \\ \hline
+\end{tabularx}
+\end{table}
+
+Logika řízení je tím nedotčená: zůstává dávkový proces napouštění $\rightarrow$
+ohřev s mícháním $\rightarrow$ domíchání $\rightarrow$ vypouštění, teplotní
+ochrana s~mezí 90\,$^\circ$C i povinné míchání nad 40\,$^\circ$C. Z bezpečnostních opatření
+navržených v~kapitole \emph{Nežádoucí stavy} jsou realizovatelná ta, která se
+obejdou bez chybějících snímačů: hlídání doby přestavení ventilu, hlídání
+rozběhu míchadla, blokace ohřevu bez míchání a vypnutí ohřevu při překročení
+teplotní meze.
+
+\subsection{Rozvržení projektu}
+
+Řešení \texttt{MPCAUP\_Tanky.sln} obsahuje jeden projekt TwinCAT XAE a v~něm
+jeden PLC projekt \texttt{PLC\_Tank}. Program je napsaný v~jazycích normy
+IEC~61131-3: řídicí moduly a fáze ve strukturovaném textu (ST), skládací bloky
+v~příčkovém diagramu (LD).
+
+Program běží ve dvou úlohách, protože potřebuje dvě různé periody
+(tabulka~\ref{tab:tasky}).
+
+\begin{table}[H]
+\centering
+\caption{Úlohy PLC a pořadí volání programů}
+\label{tab:tasky}
+\small
+\begin{tabularx}{\textwidth}{p{2.8cm}p{1.8cm}p{1.2cm}X}
+\hline
+\textbf{Úloha} & \textbf{Perioda} & \textbf{Prio} & \textbf{Volané programy} \\ \hline
+\texttt{PlcTask} & 100\,ms & 20 &
+  \texttt{MB\_Connector} $\rightarrow$ \texttt{Main\_Batch} $\rightarrow$ \texttt{BatchSequencer} \\ \hline
+\texttt{PlcTask500ms} & 500\,ms & 1 & \texttt{MAIN} \\ \hline
+\end{tabularx}
+\end{table}
+
+Pořadí volání v~rychlé úloze není libovolné. \texttt{MB\_Connector} nejprve
+přečte vstupy ze simulátoru, pak je \texttt{Main\_Batch} zpracuje a nakonec
+\texttt{BatchSequencer} vyhodnotí, jak daleko je várka. Kdyby sekvencer běžel
+před fázemi, přečetl by příznak \texttt{Done} až o~cyklus později.
+
+Program \texttt{MAIN} obsahuje jediný řádek:
+
+\begin{verbatim}
+Global.secImp := NOT(Global.secImp);
+\end{verbatim}
+
+V~úloze s~periodou 500\,ms tím vzniká signál s~periodou 1\,s, jehož náběžnou
+hranu používají všechny bloky, které potřebují počítat sekundy -- motohodiny
+míchadla, odměřený čas míchání a výdrž teploty ve fázi ohřevu. Právě proto
+existuje druhá úloha; ve 100\,ms úloze by signál kmital pětkrát rychleji a
+všechny časy by byly pětkrát krátké.
+
+\subsection{Datové typy a rozvrstvení podle ISA-88}
+
+Program je rozvrstvený podle normy ISA-88 tak, jak jej popisuje use-case diagram
+v~kapitole \emph{UML diagram}:
+
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{řídicí modul} (control module) -- jedno zařízení: ventil,
+        míchadlo, ohřev;
+  \item \textbf{modul zařízení} (equipment module, v~textu „fáze“) -- jeden krok
+        procesu: napouštění, ohřev, míchání, vypouštění;
+  \item \textbf{sekvence} -- posloupnost fází tvořící várku.
+\end{enumerate}
+
+Každá úroveň má svůj datový typ a každý datový typ je rozdělený na část
+\texttt{Cmd} (příkazy \emph{do} bloku) a \texttt{State} (stavy \emph{z} bloku).
+Parametry jsou v~korunu struktury. Toto rozdělení není estetická volba:
+nadřízený systém SkuBatch očekává právě takovou strukturu a podle jmen v~ní
+hledá, co má zapsat a co přečíst. Datové typy proto nelze měnit -- implementuje
+se jen výkonný kód uvnitř bloků.
+
+\begin{table}[H]
+\centering
+\caption{Uživatelské datové typy}
+\label{tab:duty}
+\small
+\begin{tabularx}{\textwidth}{p{3.5cm}X}
+\hline
+\textbf{Typ} & \textbf{Obsah} \\ \hline
+\texttt{TTank} & celá jednotka: \texttt{Mixer}, \texttt{ValveFilling},
+  \texttt{ValveDraining}, \texttt{Heater}, \texttt{Filling}, \texttt{Heating},
+  \texttt{Mixing}, \texttt{Draining}, \texttt{GlobalError} \\ \hline
+\texttt{TValve} + \texttt{TValveCmd} + \texttt{TValveState} & ventil, doba na
+  přestavení \texttt{Time2Open} (12\,s) a dva časovače na hlídání polohy \\ \hline
+\texttt{TEngine} + \texttt{TEngineCmd} + \texttt{TEngineState} & motor, doba na
+  rozběh \texttt{Time2Start} (5\,s), počítadlo motosekund \\ \hline
+\texttt{THeater} + \texttt{THeaterCmd} + \texttt{THeaterState} & ohřev, ruční a
+  automatická žádaná hodnota, instance \texttt{FB\_CTRL\_PID}, mez pro povinné
+  míchání \\ \hline
+\texttt{TPhaseFilling}, \texttt{TPhaseHeating}, \texttt{TPhaseMixing},
+  \texttt{TPhaseDraining} & fáze: \texttt{Cmd}, \texttt{State}, parametr
+  receptury a měřená procesní hodnota \\ \hline
+\texttt{TPhaseCmd} & \texttt{StartAut}, \texttt{StopAut}, \texttt{StartMan},
+  \texttt{StopMan}, \texttt{PauseMan}, \texttt{ResumeMan}, \texttt{ResetDone},
+  \texttt{AutCtrl}, \texttt{ManCtrl} \\ \hline
+\texttt{TPhaseState} & \texttt{Idle}, \texttt{Running}, \texttt{Paused},
+  \texttt{Done}, \texttt{AutCtrl}, \texttt{ManCtrl}, \texttt{Stateint} \\ \hline
+\texttt{TAnalogConversion} & rozsah převodníku a rozsah technické jednotky pro
+  přepočet analogových hodnot \\ \hline
+\end{tabularx}
+\end{table}
+
+Globální seznam \texttt{Global} obsahuje instanci \texttt{Tank1 : TTank},
+sekundový impuls \texttt{secImp} a obraz vstupů a výstupů simulátoru
+(\texttt{di\ldots}, \texttt{ai\ldots}, \texttt{do\ldots}, \texttt{ao\ldots}).
+Dále jsou v~něm konstanty stavových kódů, které se posílají do vizualizace
+(\texttt{Running}, \texttt{Stop}, \texttt{Err}, \texttt{Open}, \texttt{Closed},
+\texttt{PhIdle}, \texttt{PhRunning}, \texttt{PhPause} a kombinace).
+
+\subsection{Řídicí moduly}
+
+Všechny tři řídicí moduly mají stejnou kostru, rozdělenou do pojmenovaných
+oblastí (\texttt{\{region\}}) ve stejném pořadí:
+
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{vstupy} -- fyzický stav zařízení se zapíše do struktury
+        (\texttt{State.Open}, \texttt{State.Run});
+  \item \textbf{Manual/Automat} -- přepnutí vlastnictví zařízení. Příkaz
+        \texttt{Cmd.AutCtrl} nebo \texttt{Cmd.ManCtrl} přepne režim a hned se
+        sám smaže, takže je to jednorázová akce, ne trvalý stav. Když není
+        aktivní ani jeden režim, blok se vrátí do ručního -- bezpečná výchozí
+        hodnota po startu PLC;
+  \item \textbf{MayRun / MayAutoRun} -- povolení. \texttt{MayRun} znamená
+        „ruční režim a žádná porucha“, \texttt{MayAutoRun} „automatický režim a
+        žádná porucha“. Dál v~kódu se už nikde netestuje režim a chyba zvlášť;
+  \item \textbf{ManCtrl} -- zpracování ručních příkazů z~vizualizace. Každý
+        příkaz se po zpracování smaže, i~když se provést nedal;
+  \item \textbf{AutCtrl} -- zpracování požadavku od fáze. Požadavek
+        \texttt{Req2RunAutCtrl} se nemaže, protože vyjadřuje trvalé přání
+        nadřízené úrovně;
+  \item \textbf{Error states} -- detekce poruch a bezpečný stav;
+  \item \textbf{StatusInt} -- složení dílčích stavů do jednoho čísla pro
+        vizualizaci.
+\end{enumerate}
+
+\subsubsection{Ventil -- \texttt{Valve\_2DO}}
+
+Ventil má dva digitální výstupy (otevřít, zavřít) a tři digitální vstupy
+(koncová poloha otevřeno, koncová poloha zavřeno, porucha). Protože jsou výstupy
+dva, umí ventil i~třetí polohu: oba výstupy vypnuté znamenají „stůj, kde jsi“ --
+to je příkaz \texttt{StopMan}. V~automatickém režimu blok navíc ošetřuje
+protichůdné požadavky: jsou-li \texttt{Req2OpenAut} i~\texttt{Req2CloseAut}
+současně nastavené (nebo současně vypnuté), oba výstupy se vypnou.
+
+Dvě poruchy se rozlišují:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \texttt{State.Err} -- porucha hlášená zařízením, případně fyzicky
+        nemožný stav, kdy ventil hlásí zároveň otevřeno i~zavřeno;
+  \item \texttt{State.StartUpFail} -- \emph{porucha rozběhu}. Časovač
+        \texttt{OpenFailTimer} běží jen tehdy, když je zapnutý výstup
+        \emph{otevřít} a koncová poloha \emph{otevřeno} ještě nepřišla. Pokud
+        tento stav trvá déle než \texttt{Time2Open}, je zřejmé, že se ventil
+        nepřestavuje -- je zadřený, bez vzduchu nebo má přerušenou zpětnou
+        vazbu. Symetricky pracuje \texttt{CloseFailTimer}. Tím je realizováno
+        opatření „snímání koncových poloh a hlídání doby přestavení“
+        z~kapitoly \emph{Nežádoucí stavy}.
+\end{itemize}
+
+Obě poruchy se spojují do \texttt{State.GenErr}, který okamžitě vypne oba
+výstupy. Porucha rozběhu je \emph{pamatovaná} a maže ji až obsluha příkazem
+\texttt{ResetSUF}; porucha hlášená zařízením zmizí sama, jakmile zmizí její
+příčina. Důvod je praktický: zadřený ventil se po chvíli „uvolní“ tím, že se
+přestane ovládat, a bez paměti by porucha zmizela, aniž by si jí kdokoli všiml.
+
+Oblast \texttt{StatusInt} skládá osm kombinací poloh a chyby do
+\texttt{State.StColor}, podle kterého vizualizace barví symbol ventilu.
+
+\subsubsection{Míchadlo -- \texttt{Engine\_1DO}}
+
+Motor má jeden výstup a dva vstupy (chod, porucha). Detekce poruchy rozběhu je
+stejná jako u~ventilu, jen s~kratší dobou \texttt{Time2Start}. Navíc má blok dvě
+vlastnosti, které ventil nemá:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \textbf{počítadlo doby chodu} \texttt{State.RT}. Náběžná hrana signálu
+        \texttt{secImp} přičte sekundu, kdykoli motor skutečně běží. Obsluha
+        může počítadlo přednastavit příkazem \texttt{Cmd.SetRT} -- hodnota
+        $\geq 0$ se přenese jednou a příkaz se vrátí na $-1$. Nula je přitom
+        platná hodnota, například po výměně motoru;
+  \item \textbf{vynucený chod} \texttt{iForceRun}. Vstup bloku, který zapne
+        motor bez ohledu na režim a na požadavky. Používá jej technologická
+        blokace popsaná dále. Po odpadnutí blokace se v~automatickém režimu
+        motor znovu řídí požadavkem fáze, v~ručním režimu zůstane běžet, dokud
+        ho obsluha nevypne -- jinak by se při přepnutí do ruční režimu zastavil
+        bez příkazu. Porucha má přednost i~před vynuceným chodem: bezpečný stav
+        samotného zařízení vyhrává.
+\end{itemize}
+
+\subsubsection{Ohřev -- \texttt{Heater}}
+
+Ohřev je spojité zařízení, takže jeho výstupem není bit, ale výkon v~procentech.
+Blok má dva výstupy: \texttt{oHeaterEnable} (povolení) a \texttt{oHeaterPower}
+(žádaný výkon). Kostra je stejná jako u~ostatních modulů, uvnitř je ale navíc:
+
+\paragraph{Regulátor.} Instance \texttt{FB\_CTRL\_PID} z~knihovny
+\texttt{Tc2\_ControllerToolbox}. Parametry se nastavují v~každém cyklu, takže
+jsou v~kódu na jednom čitelném místě. Regulátor pracuje pouze
+v~automatickém režimu a jen tehdy, je-li ohřev povolený; jinak je držen ve stavu
+\texttt{eCTRL\_MODE\_RESET}, aby se integrační složka nenabíjela, když se netopí.
+Výstup je omezený na 0--100\,\% přímo v~parametrech bloku
+(\texttt{fOutMinLimit}, \texttt{fOutMaxLimit}), čímž je zároveň zajištěn
+anti-windup. Návrh parametrů je obsahem kapitoly \emph{Optimalizace regulačního
+děje}.
+
+V~ručním režimu se regulátor nepoužívá a výkon se bere z~\texttt{Param\-Heating\-Power\-Manual},
+omezený funkcí \texttt{LIMIT} na 0--100\,\%.
+
+\paragraph{Technologická blokace míchání.} Zadání požaduje, aby se obsah tanku
+nad 40\,$^\circ$C míchal. Blok proto počítá dva příznaky:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \texttt{State.MixRequired} -- voda je horká, míchat se musí. Příznak se
+        nastaví při 38\,$^\circ$C a odpadá až pod 36\,$^\circ$C. Hystereze 2\,$^\circ$C
+        brání kmitání na šumu čidla (směrodatná odchylka 0,296\,$^\circ$C) a
+        dvoustupňová rezerva pod 40\,$^\circ$C zajišťuje, že míchadlo stihne
+        naběhnout dřív, než se mez skutečně překročí;
+  \item \texttt{State.Interlock} -- míchat se musí, ale míchadlo neběží. V~tom
+        případě se ohřev vypne, a~to v~obou režimech.
+\end{itemize}
+
+Příznak \texttt{MixRequired} jde zároveň do vstupu \texttt{iForceRun} míchadla,
+takže míchadlo se při horké vodě rozběhne samo. Blokace není porucha: jakmile
+míchadlo naběhne, automatický režim topí dál sám, v~ručním režimu musí obsluha
+ohřev znovu zapnout.
+
+\paragraph{Teplotní ochrana.} Překročení 95\,$^\circ$C zničí technologii. Blok
+proto hlásí poruchu, když teplota přesáhne 90\,$^\circ$C po dobu 1\,s, a~pustí ji
+až po vychladnutí pod 85\,$^\circ$C. Pětistupňová rezerva pod mezí a jednosekundové
+zpoždění jsou kompromis mezi včasným zásahem a falešným poplachem na šumu
+čidla; žádaná teplota várky je 70\,$^\circ$C a regulátor podle návrhu nepřekmitne
+ani o~1\,$^\circ$C, takže ochrana za normálního provozu nezasahuje.
+
+Na rozdíl od ventilu a míchadla nemá ohřev detekci poruchy rozběhu -- simulátor
+nedává žádnou zpětnou vazbu o~tom, že se topí, kterou by šlo s~povelem porovnat.
+
+\subsection{Moduly zařízení (fáze)}
+
+Fáze představuje jeden krok procesu. Nemá vlastní výstupy do technologie: svůj
+úkol provádí tím, že \textbf{přepne řídicí modul do automatického režimu a
+nastavuje mu požadavek}. Rozhraní je u~všech čtyř fází stejné (start, stop,
+pauza, pokračovat, reset dokončení) a kostra kódu rovněž -- stejné oblasti
+\texttt{Aut/Man}, \texttt{ManCtrl}, \texttt{AutCtrl}, \texttt{Done},
+\texttt{States}. To je záměr: nadřízený systém SkuBatch všechny fáze ovládá
+identicky a nemá, jak je od sebe odlišit.
+
+Fáze má čtyři stavy: \texttt{Idle}, \texttt{Running}, \texttt{Paused} a příznak
+\texttt{Done}. \texttt{Done} není stav, ale \emph{výsledek} -- drží se i~po
+návratu do \texttt{Idle}, dokud ho někdo nepřečte a nesmaže příkazem
+\texttt{ResetDone}. Bez této paměti by sekvencer dokončení nestihl zpozorovat.
+Pokud by se žádný stav nenastavil, kostra na konci bloku vynutí \texttt{Idle}.
+
+\begin{table}[H]
+\centering
+\caption{Podmínky dokončení jednotlivých fází}
+\label{tab:faze}
+\small
+\begin{tabularx}{\textwidth}{p{2.1cm}p{3.2cm}X}
+\hline
+\textbf{Fáze} & \textbf{Ovládá} & \textbf{Podmínka \texttt{Done}} \\ \hline
+\texttt{Filling} & napouštěcí ventil &
+  hladina $\geq$ \texttt{ParamFillLevel} \\ \hline
+\texttt{Heating} & ohřev (PID) &
+  teplota se udrží v~pásmu $\pm$1\,$^\circ$C okolo \texttt{ParamReqTemp} po
+  \texttt{HoldTimeSec} = 20\,s; počítadlo se nuluje při každém opuštění pásma \\ \hline
+\texttt{Mixing} & míchadlo &
+  \texttt{ElapsedTimeSec} $\geq$ \texttt{ParamTimeSec}; počítají se jen sekundy,
+  kdy míchadlo podle zpětné vazby skutečně běží \\ \hline
+\texttt{Draining} & vypouštěcí ventil &
+  hladina $\leq$ \texttt{ParamDrainLevel} nepřerušeně 5\,s \\ \hline
+\end{tabularx}
+\end{table}
+
+Dvě podmínky si zaslouží komentář. Fáze ohřevu nekončí dosažením teploty, ale
+\emph{výdrží} na ní -- jinak by fáze skončila na prvním zakmitání šumu a teplota
+by se ustálila až po jejím konci. Fáze vypouštění vyžaduje, aby hladina zůstala
+pod mezí nepřetržitě 5\,s, protože signál hladiny je zašuměný ($\pm$2,5\,cm) a na
+konci vypouštění je skutečná hladina tak nízko, že by jediný vzorek pod mezí
+ukončil fázi dřív, než tank doteče.
+
+Rozdíl mezi příkazy \texttt{StopMan} a \texttt{PauseMan} je v~tom, co se stane
+s~průběhem: \texttt{Stop} vrací fázi do \texttt{Idle} a krok se příště začne od
+začátku, \texttt{Pause} drží fázi ve stavu \texttt{Paused} a odměřený postup se
+neruší. U~fáze míchání je rozdíl vidět nejlépe -- po \texttt{Pause} a
+\texttt{Resume} se dopočítá zbytek času, po \texttt{Stop} a \texttt{Start} se
+měří znovu celá doba.
+
+\subsection{Skládací blok \texttt{FB\_Tank}}
+
+\texttt{FB\_Tank} je napsaný v~příčkovém diagramu a představuje celou jednotku.
+Nemá vlastní logiku řízení -- jen spojuje dohromady všechno ostatní, v~tomto
+pořadí:
+
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \textbf{souhrnná porucha:} \texttt{TankData.GlobalError} je logický
+        součet \texttt{GenErr} obou ventilů, míchadla a ohřevu;
+  \item \textbf{přepočet vstupů:} dvě instance \texttt{RawToEng} přepočtou
+        \texttt{aiWaterLevel} a \texttt{aiWaterTemp} z~rozsahu převodníku
+        (0--27648) na metry a stupně Celsia podle nastavení ve struktuře
+        \texttt{TAnalogConversion}. Výsledky jdou do \texttt{Filling.WaterLevel}
+        a \texttt{Heating.WaterTemp};
+  \item \textbf{řídicí moduly:} instance \texttt{MixerCm}, \texttt{ValveFillCm},
+        \texttt{ValveDrainCm} a \texttt{HeaterCm}. Zde se také uzavírá blokace
+        míchání -- \texttt{Heater.State.MixRequired} jde na \texttt{iForceRun}
+        míchadla a \texttt{Mixer.State.Run} zpět na vstup ohřevu;
+  \item \textbf{fáze:} instance \texttt{FillingPhase}, \texttt{HeatingPhase},
+        \texttt{MixingPhase} a \texttt{DrainingPhase}, každá se svou částí
+        struktury tanku a s~řídicím modulem, který ovládá;
+  \item \textbf{přepočet výstupu:} \texttt{EngToRaw} přepočte žádaný výkon
+        ohřevu z~procent na \texttt{aoReqPowerOfHeating}.
+\end{enumerate}
+
+Volání jsou zřetězená pomocným signálem \texttt{diEnabled}/\texttt{doEnabled},
+který bloky mají jen proto, aby šly v~příčkovém diagramu navázat za sebe.
+
+\subsection{Propojení se simulátorem}
+
+\texttt{Main\_Batch} je jedna příčka, která volá \texttt{FB\_Tank} a připojuje
+jeho vstupy a výstupy na globální obraz procesu a na strukturu
+\texttt{Global.Tank1}.
+
+Spojení se simulátorem obstarává \texttt{MB\_Connector} protokolem Modbus~TCP
+(knihovna TF6250) na adresu \texttt{127.0.0.1}, port 504, unit ID~1. Program
+v~každém cyklu provede čtení diskrétních vstupů a vstupních registrů a zápis
+cívek a výstupních registrů; každé volání se spustí jen tehdy, když předchozí
+není rozpracované (\texttt{bBusy}).
+
+\begin{table}[H]
+\centering
+\caption{Mapa Modbus}
+\label{tab:modbus}
+\small
+\begin{tabularx}{\textwidth}{p{2.9cm}p{2.6cm}X}
+\hline
+\textbf{Objekt} & \textbf{Adresa} & \textbf{Význam} \\ \hline
+Discrete inputs & \texttt{0.0}--\texttt{0.7} &
+  ventil nap. otevřen / zavřen / porucha, ventil výp. otevřen / zavřen /
+  porucha, chod míchadla, porucha míchadla \\ \hline
+Input registers & \texttt{0} &
+  hladina (0--27648) \\ \hline
+Input registers & \texttt{2} &
+  teplota (0--27648) \\ \hline
+Coils & \texttt{0.0}--\texttt{0.5} &
+  ventil nap. otevřít / zavřít, ventil výp. otevřít / zavřít, start míchadla,
+  povolení ohřevu \\ \hline
+Holding registers & \texttt{0} &
+  žádaný výkon ohřevu (0--27648) \\ \hline
+\end{tabularx}
+\end{table}
+
+Blok \texttt{RawToEng} obsahuje jednu obranu proti simulátoru: hodnota přesně
+27648 (plný rozsah) se považuje za neplatnou a nahradí se nulou, protože
+simulátor ji posílá při přechodových jevech místo minima rozsahu.
+
+\subsection{Sekvence várky -- \texttt{BatchSequencer}}
+
+Nadřízené dávkové řízení má podle zadání zajišťovat systém SkuBatch. Aby se dal
+automatický průběh várky předvést a odladit i~bez něj, je v~programu vlastní
+sekvencer -- krokový automat \texttt{CASE} nad proměnnou \texttt{State}.
+Ovládá se třemi příznaky (\texttt{bStart}, \texttt{bStop}, \texttt{bCyclic}) a
+nese parametry receptury (\texttt{FillLevel} = 1,5\,m, \texttt{ReqTemp} =
+70\,$^\circ$C, \texttt{MixTime} = 20\,s, \texttt{DrainLevel} = 0,03\,m).
+Navíc vede \textbf{čítač dokončených dávek} \texttt{BatchCount},
+který vynuluje příkaz \texttt{bResetCount}, a~přijímá \textbf{výrobní příkaz
+v~litrech} \texttt{OrderLitres} (vlastní inovace, viz
+kapitola~\ref{sec:inovace}).
+
+\begin{table}[H]
+\centering
+\caption{Kroky sekvence várky}
+\label{tab:sekvence}
+\small
+\begin{tabularx}{\textwidth}{p{1.3cm}X}
+\hline
+\textbf{Krok} & \textbf{Činnost} \\ \hline
+0 & čeká na \texttt{bStart}; po startu přepne všechny čtyři fáze do
+    automatického režimu \\ \hline
+10, 11 & napouštění na \texttt{FillLevel}, čeká na \texttt{Filling.Done} \\ \hline
+20, 21 & ohřev na \texttt{ReqTemp}; současně se spustí míchání s~dobou 32767\,s,
+    tedy „dokud neřeknu“ -- obsah se tím míchá po celou dobu ohřevu. Čeká se na
+    \texttt{Heating.Done} \\ \hline
+30 & domíchání po dobu \texttt{MixTime} \\ \hline
+40, 41 & vypouštění na \texttt{DrainLevel}, míchadlo stále běží (voda je horká);
+    po dokončení se míchání zastaví \\ \hline
+50 & konec várky: přičte se jednička k~\texttt{BatchCount}; je-li splněn
+    výrobní příkaz, jde se na krok 0, jinak při \texttt{bCyclic} znovu na
+    krok 10 a~bez něj na krok 0 \\ \hline
+100 & porucha: sekvence stojí a čeká na \texttt{bStop} \\ \hline
+\end{tabularx}
+\end{table}
+
+Čítač dávek se zvyšuje právě v~kroku 50, protože ten se v~každé várce
+provede přesně jednou -- v~témže cyklu z~něj sekvence odskočí na krok 10
+nebo 0. Počítají se tedy jen \emph{dokončené} várky: várka zrušená
+tlačítkem STOP nebo zastavená poruchou se do kroku 50 nedostane
+a~nespočítá se. Čítač není v~oblasti \texttt{VAR RETAIN}, takže restart
+PLC jej vynuluje.
+
+Sekvencer řeší dvě věci, na které kostra programu nemyslí. Zaprvé kopíruje
+měřenou hladinu z~\texttt{Filling.WaterLevel} do \texttt{Draining.WaterLevel} --
+\texttt{FB\_Tank} ji přivádí jen do fáze napouštění, ale fáze vypouštění ji
+potřebuje také. Zadruhé hlídá \texttt{GlobalError}: při poruše kteréhokoli
+zařízení zastaví napouštění a ohřev a přejde do kroku 100, ale \textbf{míchadlo
+nechá běžet}, protože horká várka se musí míchat dál.
+
+\subsection{Celková logika funkce}
+
+Tok dat v~jednom cyklu úlohy jde zdola nahoru a zpět:
+
+\begin{enumerate}[nosep,leftmargin=*]
+  \item \texttt{MB\_Connector} přečte po Modbusu stav technologie do
+        globálních proměnných;
+  \item \texttt{Main\_Batch} $\rightarrow$ \texttt{FB\_Tank} přepočte analogové
+        hodnoty na technické jednotky a spočítá souhrnnou poruchu;
+  \item řídicí moduly převedou povely na výstupy a zároveň vyhodnotí poruchy;
+  \item fáze porovnají měřenou hodnotu se svým parametrem a rozhodnou, zda ještě
+        běží, nebo jsou hotové; svůj úkol vykonávají přes požadavky na řídicí
+        moduly;
+  \item \texttt{BatchSequencer} (nebo SkuBatch) podle příznaků \texttt{Done}
+        posune várku na další krok;
+  \item \texttt{FB\_Tank} přepočte žádaný výkon ohřevu a
+        \texttt{MB\_Connector} zapíše výstupy zpět do simulátoru.
+\end{enumerate}
+
+Podstatné je, že \textbf{každá úroveň mluví jen se svými sousedy}. Fáze neví
+nic o~Modbusu ani o~tom, kolik výstupů má ventil; ventil neví nic o~receptuře.
+Vizualizace a SkuBatch se připojují ke strukturám \texttt{Cmd} a \texttt{State},
+nikdy přímo k~výstupům. Díky tomu lze stejný program použít na jiné
+technologii s~jinými ventily -- vymění se jen řídicí modul.
+
+Řízení jednoho zařízení má vždy právě jednoho vlastníka. Tím je buď obsluha
+(ruční režim), nebo fáze (automatický režim). Přepnutí je explicitní příkaz
+a~fáze si automatický režim sama vyžádá, když ji někdo spustí. Vyšší prioritu
+než oba režimy má jen technologická blokace (vynucený chod míchadla) a nad vším
+stojí bezpečný stav při poruše -- ten vypne výstupy bez ohledu na cokoli
+dalšího.

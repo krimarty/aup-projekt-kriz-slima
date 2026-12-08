@@ -1,0 +1,235 @@
+% ---------------------------------------------------------------
+% Kapitola: Vlastni inovace - vyrobni prikaz v litrech
+% Vlozit do hlavniho dokumentu pomoci \input{kap_inovace}
+% Potrebuje: tabularx, float (pro [H]), amsmath (pro \lceil v equation)
+% ---------------------------------------------------------------
+
+\section{Vlastní inovace -- výrobní příkaz v~litrech}
+\label{sec:inovace}
+
+\subsection{Co bylo cílem}
+
+Sekvencer várky, popsaný v~kapitole o~programu, umí vyrobit jednu várku nebo
+opakovat várky stále dokola, dokud ho někdo nezastaví. To odpovídá tomu, co
+zařízení fyzicky umí, ale neodpovídá tomu, jak zadání výroby vzniká. Zákazník
+ani plánovač neobjednávají \emph{várky} -- objednávají \emph{množství
+produktu}. Kolik várek na to bude potřeba, je vlastnost zařízení, ne
+objednávky.
+
+Právě tento převod je podle ISA-88 úkolem receptury: přeložit výrobní příkaz
+(požadované množství) na posloupnost dávek, kterou zařízení dokáže provést.
+V~realizovaném programu tato vrstva chyběla -- obsluha musela počet várek
+spočítat sama a~ručně hlídat, kdy sekvenci zastavit.
+
+Inovace tedy doplňuje do sekvenceru dvě věci:
+
+\begin{enumerate}
+  \item zadání \textbf{požadovaného množství v~litrech} a~jeho automatický
+        přepočet na potřebný počet dávek,
+  \item \textbf{automatické ukončení} výroby po dokončení poslední dávky,
+        včetně čítače vyrobených dávek pro operátora.
+\end{enumerate}
+
+\subsection{Odkud se bere převod litrů na dávky}
+
+Převod nestojí na žádném novém odhadu -- vychází z~téhož modelu nádrže, který
+byl použit při identifikaci soustavy a~při verifikaci regulátoru. V~modelu je
+hmotnost vody v~nádrži
+
+\begin{equation}
+m = 1000\,\mathrm{kg/m} \cdot h ,
+\end{equation}
+
+kde $h$ je hladina v~metrech. Jednomu metru hladiny tedy odpovídá 1000\,kg,
+a~protože se pracuje s~vodou, i~\textbf{1000 litrů}. Nádrž se přitom
+nevypouští do nuly, ale na hladinu \texttt{DrainLevel}, kterou algoritmus
+vypouštění považuje za prázdnou nádrž. Vydatnost jedné dávky je proto
+
+\begin{equation}
+V_{\mathrm{d}} = 1000 \cdot \left( h_{\mathrm{fill}} - h_{\mathrm{drain}} \right)
+\qquad [\mathrm{l}]
+\label{eq:vydatnost}
+\end{equation}
+
+a~potřebný počet dávek pro objednávku $Q$ litrů
+
+\begin{equation}
+N = \left\lceil \frac{Q}{V_{\mathrm{d}}} \right\rceil .
+\label{eq:pocetdavek}
+\end{equation}
+
+Při receptuře použité pro předvedení ($h_{\mathrm{fill}} = 1{,}5$\,m,
+$h_{\mathrm{drain}} = 0{,}03$\,m) vydá jedna dávka 1470\,l.
+
+\paragraph{Zaokrouhlení nahoru je rozhodnutí, ne nutnost.} Zařízení umí
+vyrobit jen celé dávky, takže objednávka obecně nevyjde přesně. Zvoleno bylo
+zaokrouhlení nahoru, protože nedodat objednané množství je u~potravinářské
+výroby horší než vyrobit o~něco víc. U~drahé suroviny by bylo rozumnější
+zaokrouhlovat dolů; změna je v~programu na jednom řádku.
+
+\subsection{Realizace v~programu}
+
+Celá funkce je v~programu \texttt{BatchSequencer}. Přidané proměnné jsou
+uvedeny v~tabulce~\ref{tab:inovvar}; všechny mají atribut
+\texttt{OPC.UA.DA}, takže jsou přístupné i~nadřízenému systému.
+
+\begin{table}[H]
+\centering
+\caption{Proměnné výrobního příkazu}
+\label{tab:inovvar}
+\small
+\begin{tabularx}{\textwidth}{p{3.0cm}p{1.4cm}p{1.2cm}X}
+\hline
+\textbf{Proměnná} & \textbf{Typ} & \textbf{Směr} & \textbf{Význam} \\ \hline
+\texttt{OrderLitres} & REAL & zápis &
+  objednané množství v~litrech; \texttt{0} vypne omezení \\ \hline
+\texttt{BatchVolume} & REAL & čtení &
+  vydatnost jedné dávky podle rovnice~(\ref{eq:vydatnost}) \\ \hline
+\texttt{BatchTarget} & INT & čtení &
+  potřebný počet dávek podle rovnice~(\ref{eq:pocetdavek}) \\ \hline
+\texttt{BatchCount} & INT & čtení &
+  počet dokončených dávek \\ \hline
+\texttt{RemainLitres} & REAL & čtení &
+  nevyrobený zbytek objednávky \\ \hline
+\texttt{bResetCount} & BOOL & zápis &
+  vynuluje čítač dokončených dávek \\ \hline
+\end{tabularx}
+\end{table}
+
+Přepočet je zařazen \textbf{před} krokový automat, takže probíhá v~každém
+cyklu nezávisle na tom, jestli várka běží. Důsledek je praktický: obsluha vidí
+dopočítaný počet dávek a~zbývající množství okamžitě po zadání objednávky,
+tedy ještě před stiskem START, a~může si zadání zkontrolovat.
+
+\begin{verbatim}
+BatchVolume := 1000.0 * (FillLevel - DrainLevel);
+IF (OrderLitres > 0.0) AND (BatchVolume > 0.0) THEN
+    IF OrderLitres / BatchVolume >= 32000.0 THEN
+        BatchTarget := 32000;   // omezeni rozsahu INT
+    ELSE
+        BatchTarget := REAL_TO_INT(OrderLitres / BatchVolume);
+        IF INT_TO_REAL(BatchTarget) * BatchVolume < OrderLitres THEN
+            BatchTarget := BatchTarget + 1;
+        END_IF
+    END_IF
+ELSE
+    BatchTarget := 0;           // bez limitu
+END_IF
+\end{verbatim}
+
+\paragraph{Proč se zaokrouhluje porovnáním a~ne přičtením konstanty.}
+Nabízelo by se psát \texttt{REAL\_TO\_INT(Q/V + 0.5)} nebo
+\texttt{+ 0.999}. Funkce \texttt{REAL\_TO\_INT} ale v~TwinCAT zaokrouhluje
+k~nejbližšímu celému číslu, ne směrem k~nule, takže konstanta přičtená dopředu
+by u~části hodnot přidala dávku zbytečně. Použité porovnání
+$N \cdot V_{\mathrm{d}} < Q$ dává správný výsledek bez ohledu na způsob
+zaokrouhlování a~chová se korektně i~v~mezních případech, kdy objednávka
+vychází na celé dávky přesně.
+
+Omezení na 32\,000 dávek brání přetečení typu \texttt{INT} při nesmyslně velké
+objednávce.
+
+Ukončení výroby je v~kroku 50 sekvence, tedy tam, kde se dávka počítá:
+
+\begin{verbatim}
+50: // konec varky
+    IF BatchCount < 32767 THEN
+        BatchCount := BatchCount + 1;
+    END_IF
+    IF (BatchTarget > 0) AND (BatchCount >= BatchTarget) THEN
+        State := 0;     // vyrobni prikaz splnen
+    ELSIF bCyclic THEN
+        State := 10;
+    ELSE
+        State := 0;
+    END_IF
+\end{verbatim}
+
+Splněný výrobní příkaz má přednost před příznakem \texttt{bCyclic}. Bez toho
+by zapnutý cyklický provoz vyráběl dál a~zadané množství by neznamenalo nic.
+
+Aby šlo zadat další objednávku bez ručního nulování čítače, začíná start při
+již splněném příkazu novou objednávku:
+
+\begin{verbatim}
+IF bStart THEN
+    bStart := FALSE;
+    IF (BatchTarget > 0) AND (BatchCount >= BatchTarget) THEN
+        BatchCount := 0;
+    END_IF
+\end{verbatim}
+
+\paragraph{Zpětná kompatibilita.} Hodnota \texttt{OrderLitres = 0}, která je
+zároveň výchozí, celou funkci vypíná a~sekvence se chová přesně jako před
+úpravou, tedy podle \texttt{bCyclic}. Žádný dosavadní způsob obsluhy se tím
+nezměnil.
+
+\subsection{Ověření}
+
+Výpočet byl ověřen ve dvou krocích. Nejprve byla aritmetika přepočtu
+přepočítána mimo PLC v~jednoduchoprecizní aritmetice (typ \texttt{REAL} je
+32bitový float, takže zaokrouhlovací chování se musí kontrolovat ve stejné
+přesnosti). Výsledky pro mezní hodnoty jsou v~tabulce~\ref{tab:inovover}.
+
+\begin{table}[H]
+\centering
+\caption{Ověření přepočtu objednávky na počet dávek}
+\label{tab:inovover}
+\small
+\begin{tabularx}{\textwidth}{p{2.2cm}p{1.8cm}p{2.4cm}p{1.4cm}X}
+\hline
+\textbf{Objednávka} & \textbf{Hladina} & \textbf{Vydatnost dávky} &
+\textbf{Dávek} & \textbf{Vyrobeno} \\ \hline
+0\,l & 1,5\,m & 1470\,l & bez limitu & podle \texttt{bCyclic} \\ \hline
+1\,l & 1,5\,m & 1470\,l & 1 & 1\,470\,l \\ \hline
+1\,469\,l & 1,5\,m & 1470\,l & 1 & 1\,470\,l \\ \hline
+1\,470\,l & 1,5\,m & 1470\,l & 1 & 1\,470\,l \\ \hline
+1\,471\,l & 1,5\,m & 1470\,l & 2 & 2\,940\,l \\ \hline
+4\,410\,l & 1,5\,m & 1470\,l & 3 & 4\,410\,l \\ \hline
+5\,000\,l & 1,5\,m & 1470\,l & 4 & 5\,880\,l \\ \hline
+5\,000\,l & 2,0\,m & 1970\,l & 3 & 5\,910\,l \\ \hline
+14\,700\,l & 1,5\,m & 1470\,l & 10 & 14\,700\,l \\ \hline
+\end{tabularx}
+\end{table}
+
+Důležité jsou tři řádky. Objednávka 1\,470\,l vychází na celou dávku
+přesně a~nepřidá se dávka navíc; 1\,471\,l už přidá. A~stejná objednávka
+5\,000\,l potřebuje při hladině 2\,m o~jednu dávku méně než při hladině
+1,5\,m -- na tom je vidět, že se opravdu počítá s~vydatností dané receptury
+a~nejde o~pevně zadané číslo.
+
+Ve druhém kroku byl projekt přeložen a~funkce vyzkoušena na běžícím PLC ve
+třech bodech. Po zadání objednávky se dopočítaná pole změní okamžitě, ještě
+před startem várky. Po přepsání hladiny z~1,5\,m na 2\,m klesne cílový počet
+dávek ze čtyř na tři, protože vyšší hladina znamená vydatnější dávku.
+A~po dokončení poslední dávky přejde sekvence do kroku~0 i~tehdy, je-li
+zapnutý cyklický provoz.
+
+\subsection{Vlastnosti řešení}
+
+\begin{itemize}
+  \item \textbf{Objednávka se plní s~přebytkem.} Poslední dávka je vždy celá,
+        takže vyrobené množství je obecně větší než objednané -- nejvýše
+        o~jednu dávku.
+  \item \textbf{Počítají se jen dokončené dávky.} Dávka zrušená tlačítkem STOP
+        nebo zastavená poruchou se nepočítá, protože se nedostane do kroku 50.
+        Zbývající množství tak po poruše zůstane k~výrobě, což je žádané
+        chování.
+  \item \textbf{Čítač se vztahuje k~jednomu výrobnímu příkazu.} Není uložen
+        v~oblasti \texttt{VAR RETAIN}, takže restart PLC jej vynuluje; pro
+        výrobní příkaz v~rámci jedné směny to odpovídá požadovanému chování.
+\end{itemize}
+
+Nabízela by se úvaha vyrábět poslední dávku jen částečnou -- místo
+\texttt{FillLevel} by se jí nastavila hladina
+$h_{\mathrm{drain}} + Q_{\mathrm{zb}} / 1000$, čímž by objednávka vyšla
+přesně. Takové řešení zvoleno vědomě nebylo, a~to ze dvou důvodů. Při
+malém zbytku by hladina vyšla velmi nízko, tedy mimo rozsah, ve kterém byla
+ověřena bezpečnost ohřevu: nad 40\,$^\circ$C musí běžet míchadlo, překročení
+horní meze teploty je penalizováno a~u~malého objemu roste teplota podstatně
+rychleji. Především by se ale změnila časová konstanta ohřevu, která podle
+měření v~kapitole o~návrhu regulátoru roste s~hladinou jako
+$\tau(h) = 12{,}5 + 41{,}8\,h$\,s. Částečná dávka by tedy vyžadovala i~změnu
+parametrů regulátoru podle hladiny, čímž by se za nepatrný přínos v~přesnosti
+zaplatilo podstatně složitějším a~hůře ověřitelným řízením. Zaokrouhlení
+nahoru je proti tomu jednoznačné a~bezpečné.

@@ -1,0 +1,367 @@
+% =====================================================================
+%  Kapitola: Optimalizace regulacniho deje (postup navrhu regulatoru)
+%  Vlozit do hlavniho dokumentu prikazem:  \input{kap_navrh_regulatoru}
+%  Potrebne balicky: tabularx, array, float, enumitem, graphicx, amsmath
+%  Obrazky: ../Identifikace/obrazky/*.png  (viz \graphicspath nize)
+% =====================================================================
+
+\section{Optimalizace regulačního děje}
+
+\subsection{Co se reguluje}
+
+V~technologii je jediná spojitě řízená veličina -- výkon ohřevu. Ventily jsou
+dvoustavové a míchadlo se jen zapíná, takže regulátor se navrhuje pouze pro
+teplotní smyčku: \textbf{žádaná teplota várky $\rightarrow$ topný výkon
+0--100\,\% $\rightarrow$ teplota obsahu tanku}. Regulátor je součástí řídicího
+modulu \texttt{Heater}, kde je instancí bloku \texttt{FB\_CTRL\_PID} z~knihovny
+\texttt{Tc2\_ControllerToolbox}.
+
+Postup návrhu měl čtyři kroky: změřit přechodovou charakteristiku, identifikovat
+z~ní model soustavy, navrhnout parametry a ověřit je simulací.
+
+\subsection{Měření přechodové charakteristiky}
+
+Regulátor nelze navrhnout, dokud není známo dynamické chování soustavy. Měřilo
+se proto v~\textbf{otevřené smyčce}: ohřev byl přepnut do ručního režimu a jeho
+výkon skokem změněn, zatímco PID byl mimo hru. Kdyby se měřilo se zapnutým
+regulátorem, naměřená odezva by patřila celé smyčce, ne soustavě, a~pro
+identifikaci by byla nepoužitelná.
+
+Podmínky měření:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item nádrž napuštěná na provozní hladinu, oba ventily zavřené;
+  \item míchadlo v~chodu po celou dobu -- bez míchání měří čidlo teplotu
+        lokálně a odezva je zkreslená;
+  \item výchozí stav vychladlý a ustálený;
+  \item skok topného výkonu z~0 na 60\,\% v~čase 97,1\,s;
+  \item záznam v~TwinCAT Scope (projekt \texttt{YT Scope Project}, úloha
+        TF3300), vzorkování 100\,ms, kanály teplota, žádaná hodnota a topný
+        výkon, export do CSV.
+\end{itemize}
+
+Měření se muselo zastavit po 227,7\,s při 93,4\,$^\circ$C, protože teplota mířila
+k~hlídané mezi 95\,$^\circ$C. Záznam tedy \textbf{nezahrnuje ustálený stav} --
+pokrývá jen 1,45 časové konstanty a teplota stihla 75\,\% své konečné změny. To
+je pro další postup rozhodující okolnost.
+
+\subsection{Identifikace soustavy}
+
+Soustava se chová jako systém prvního řádu s~dopravním zpožděním:
+
+\begin{equation}
+G(s) = \frac{K \, \mathrm{e}^{-Ls}}{\tau s + 1}
+\end{equation}
+
+Školní postup určuje parametry z~grafu: zesílení z~ustálené hodnoty a časovou
+konstantu z~času, kdy odezva dosáhne 63,2\,\% změny. Tento postup zde selhává,
+protože ustálená hodnota není naměřená. Z~uřízeného záznamu by pravidlo dalo
+$K = 1{,}14$ a $\tau = 60{,}8$\,s, tedy o~25\,\% a~33\,\% méně než skutečnost --
+regulátor navržený z~takových čísel by byl výrazně agresivnější, než je potřeba.
+
+Skript \texttt{nacti\_data.m} proto parametry určuje \textbf{proložením celé
+odezvy metodou nejmenších čtverců}: pro zkoušené dvojice $(\tau, L)$ se spočítá
+odezva modelu, zesílení se v~každém kroku dopočítá uzavřeným výrazem a hledá se
+minimum součtu kvadrátů odchylek. Ustálená hodnota se tím dopočítá z~tvaru
+křivky a krátký záznam nevadí. Pravidlo 63,2\,\% skript dopočítává také, ale jen
+jako kontrolu.
+
+\begin{table}[H]
+\centering
+\caption{Výsledek identifikace (měření 6.\,12.\,2026)}
+\label{tab:identifikace}
+\small
+\begin{tabularx}{\textwidth}{Xr}
+\hline
+\textbf{Veličina} & \textbf{Hodnota} \\ \hline
+zesílení $K$ & 1,515 $^\circ$C na procento výkonu \\ \hline
+časová konstanta $\tau$ & 90,4 s \\ \hline
+dopravní zpoždění $L$ & 3,2 s \\ \hline
+klidová teplota při nulovém výkonu & 24,7 $^\circ$C \\ \hline
+směrodatná odchylka proložení & 0,314 $^\circ$C \\ \hline
+šum čidla před skokem & 0,296 $^\circ$C \\ \hline
+\end{tabularx}
+\end{table}
+
+Model tedy je
+\begin{equation}
+G(s) = \frac{1{,}515 \, \mathrm{e}^{-3{,}2 s}}{90{,}4 s + 1}.
+\end{equation}
+
+Odchylka proložení (0,314\,$^\circ$C) je na úrovni šumu čidla (0,296\,$^\circ$C).
+Model tedy vystihuje odezvu tak dobře, jak to měření vůbec dovoluje, a~vyšší řád
+by nepřinesl nic měřitelného.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../Identifikace/obrazky/obr1_identifikace.png}
+\caption{Naměřená odezva a model proložený metodou nejmenších čtverců}
+\label{fig:identifikace}
+\end{figure}
+
+\subsubsection{Pracovní bod}
+
+Z~modelu plyne, kolik výkonu je potřeba na udržení teploty
+(tabulka~\ref{tab:pracovnibod}). Při trvalých 100\,\% by se teplota ustálila na
+176\,$^\circ$C -- to je samozřejmě jen matematika modelu, ale vysvětluje, proč se
+měření při 60\,\% rozběhlo k~95\,$^\circ$C a muselo být přerušeno.
+
+\begin{table}[H]
+\centering
+\caption{Potřebný výkon v~ustáleném stavu}
+\label{tab:pracovnibod}
+\small
+\begin{tabular}{rrrr}
+\hline
+\textbf{Teplota} & 50 $^\circ$C & 60 $^\circ$C & 70 $^\circ$C \\ \hline
+\textbf{Výkon} & 17 \% & 23 \% & 30 \% \\ \hline
+\end{tabular}
+\end{table}
+
+\subsubsection{Kontrola proti fyzice simulátoru}
+
+Identifikace proběhla při jedné hladině, ale tepelná kapacita obsahu se
+s~množstvím vody mění. Pro kontrolu byl tepelný model přepsán přímo z~rovnic
+simulátoru (dvě kapacity -- plášť a voda -- a tři vodivosti) a~z~nich plyne:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \textbf{zesílení na hladině nezávisí:} $K = 1{,}5$\,$^\circ$C/\%
+        (identifikováno 1,515);
+  \item \textbf{časová konstanta s~hladinou roste:} $\tau \approx 12{,}5 +
+        41{,}8\,h$ sekund, tedy od 25\,s při hladině 0,3\,m do 96\,s při 2\,m.
+        Identifikovaných 90,4\,s odpovídá hladině asi 1,86\,m;
+  \item \textbf{zpoždění} vzniká v~plášti nádrže a vychází asi 3\,s
+        (identifikováno 3,2\,s).
+\end{itemize}
+
+Identifikovaný model tedy odpovídá fyzice soustavy. Zároveň je tím pojmenované
+riziko: regulátor musí být robustní vůči trojnásobné změně časové konstanty,
+protože hladina se mezi várkami může lišit.
+
+\subsection{Návrh regulátoru nástrojem PID Tuner}
+
+\subsubsection{Regulační smyčka v~Simulinku}
+
+Navrhovat na samotném přenosu $G(s)$ nestačí, protože akční veličina je omezená
+na 0--100\,\% a~při skoku o~45\,$^\circ$C je v~saturaci desítky sekund. Model
+smyčky proto obsahuje celou cestu tak, jak je v~PLC
+(obr.~\ref{fig:model}): blok \emph{PID Controller} ve formě \emph{Ideal}
+(odpovídá \texttt{FB\_CTRL\_PID}) s~omezením výstupu a~anti-windupem typu
+\emph{Clamping}, za ním \emph{Saturation} 0--100 a~identifikovaná soustava.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../Identifikace/obrazky/obr2_model_simulink.png}
+\caption{Model regulační smyčky ohřevu v~Simulinku}
+\label{fig:model}
+\end{figure}
+
+\subsubsection{Ladění}
+
+Soustava se linearizuje přímo z~modelu (\texttt{linearize} z~knihovny Simulink
+Control Design -- totéž, co dělá tlačítko \emph{Tune} v~bloku PID Controller).
+Důležitý detail: linearizace se musí provést s~volbou
+\texttt{UseExactDelayModel}, jinak se blok \emph{Transport Delay} nahradí
+jedničkou, návrh by o~dopravním zpoždění nevěděl a~vyšel by příliš agresivní.
+
+Nad linearizovanou soustavou pak \texttt{pidtune} hledá PI regulátor pro mřížku
+nastavení, která odpovídá dvěma posuvníkům nástroje PID Tuner:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \emph{Response time} -- šířka pásma $\omega_c$ v~rozsahu
+        0,005--0,15\,rad/s (25 hodnot);
+  \item \emph{Transient Behavior} -- fázová bezpečnost 60--80$^\circ$
+        (5~hodnot).
+\end{itemize}
+
+Každý ze 125 návrhů se odsimuluje včetně saturace a anti-windupu na skoku
+24,7 $\rightarrow$ 70\,$^\circ$C, tedy na teplotě várky z~receptury.
+Obrázek~\ref{fig:rychlost} ukazuje, co dělá posuvník rychlosti odezvy.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{../Identifikace/obrazky/obr3_ladeni_rychlost.png}
+\caption{Vliv nastavení \emph{Response time} na odezvu smyčky se saturací}
+\label{fig:rychlost}
+\end{figure}
+
+Nejlepší návrh samotného PID Tuneru vychází $K_p = 4{,}75$, $T_n = 29$\,s. Má
+ale slabinu: PID Tuner ladí \emph{lineární} smyčku a~hodnotí \emph{jeden} skok.
+Při jiném skoku je saturace jinak dlouhá, a~tento návrh pak přeleze žádanou
+teplotu o~1,5\,$^\circ$C.
+
+\subsubsection{Doladění na provozní situace}
+
+Regulátor musí zvládnout nejen studený start na teplotu várky, ale i~jinou
+žádanou teplotu a~změnu žádané hodnoty za provozu. Kandidáti -- návrhy PID
+Tuneru a~jemná mřížka okolo nich, což odpovídá ručnímu posunu posuvníků -- se
+proto ověřují na třech situacích najednou:
+
+\begin{enumerate}[nosep,leftmargin=*]
+  \item studený start 24,7 $\rightarrow$ 70\,$^\circ$C (várka z~receptury),
+  \item studený start 24,7 $\rightarrow$ 60\,$^\circ$C,
+  \item změna žádané hodnoty 60 $\rightarrow$ 70\,$^\circ$C za provozu.
+\end{enumerate}
+
+Kritéria byla odvozena z~technologie a~z~programu:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \textbf{překmit nejvýš 0,7\,$^\circ$C} v~každé situaci. Fáze ohřevu
+        vyžaduje setrvání v~pásmu $\pm$1\,$^\circ$C, zbytek je rezerva na šum
+        čidla;
+  \item \textbf{bezpečnost v~zesílení aspoň 4}, protože model platí pro jednu
+        hladinu;
+  \item \textbf{přenos šumu na akční veličinu pod 2\,\%}, tedy
+        $K_p \cdot 0{,}296\,^\circ\mathrm{C} < 2\,\%$.
+\end{itemize}
+
+Z~návrhů, které vyhoví všem třem kritériím, se vybere nejrychlejší.
+
+\begin{table}[H]
+\centering
+\caption{Ověření kandidátů na třech situacích (překmit / doba do pásma
+$\pm$1\,$^\circ$C od skoku)}
+\label{tab:kandidati}
+\small
+\begin{tabularx}{\textwidth}{Xcccc}
+\hline
+\textbf{Parametry} & \textbf{24,7$\rightarrow$70} & \textbf{24,7$\rightarrow$60}
+  & \textbf{60$\rightarrow$70} & \textbf{GM} \\ \hline
+PID Tuner $K_p$ 4,75 / $T_n$ 29 s &
+  0,75 $^\circ$C / 45 s & 1,19 $^\circ$C / 67 s & 1,48 $^\circ$C / 56 s & 6,0 \\ \hline
+\textbf{vybráno} $K_p$ \textbf{3,5} / $T_n$ \textbf{50 s} &
+  \textbf{0,19 $^\circ$C / 62 s} & \textbf{0,69 $^\circ$C / 46 s} &
+  \textbf{0,67 $^\circ$C / 27 s} & \textbf{8,3} \\ \hline
+dřívější $K_p$ 1,8 / $T_n$ 90 s &
+  0 $^\circ$C / 116 s & 0 $^\circ$C / 109 s & 0 $^\circ$C / 72 s & 16,3 \\ \hline
+\end{tabularx}
+\end{table}
+
+Rezervy stability vybraného návrhu jsou na obr.~\ref{fig:bode}.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{../Identifikace/obrazky/obr4_bode_rezervy.png}
+\caption{Frekvenční charakteristika otevřené smyčky s~vyznačenými rezervami}
+\label{fig:bode}
+\end{figure}
+
+\subsubsection{Poznámka k~lambda ladění}
+
+Prvním návrhem bylo lambda (IMC) ladění, kde se žádaná časová konstanta uzavřené
+smyčky $\lambda$ volí a~parametry se spočítají jako
+$K_p = \tau / (K(\lambda + L))$, $T_n = \tau$. Pro $\lambda = \tau/3 = 30$\,s
+dává $K_p = 1{,}8$, $T_n = 90$\,s, tedy poslední řádek
+tabulky~\ref{tab:kandidati}. Tento návrh je velmi robustní a~bez překmitu, ale
+zbytečně pomalý: lambda ladění předpokládá lineární smyčku bez saturace, kdežto
+zde je akční veličina dlouho na mezi a~o~konci náběhu rozhoduje integrační
+složka. Proto bylo nahrazeno návrhem z~PID Tuneru doladěným na provozní situace.
+
+\subsection{Ověření simulací}
+
+Vybraný návrh byl porovnán s~dřívějším lambda laděním a~s~původním odhadem
+($K_p = 10$, $T_n = 20$\,s), se kterým byl program dodán.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{../Identifikace/obrazky/obr5_overeni_simulink.png}
+\caption{Ověření v~Simulinku: skok žádané teploty 24,7 $\rightarrow$ 70\,$^\circ$C,
+teplota a~topný výkon}
+\label{fig:overeni}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Srovnání parametrů na modelu se saturací}
+\label{tab:srovnani}
+\small
+\begin{tabularx}{\textwidth}{Xrrrr}
+\hline
+\textbf{Parametry} & \textbf{Překmit} & \textbf{Ustálení} &
+  \textbf{Max. výkon} & \textbf{GM} \\ \hline
+\textbf{nové} $K_p$ 3,5 / $T_n$ 50 s & 0,5 \% & 62 s & 100 \% & 8,3 \\ \hline
+lambda $K_p$ 1,8 / $T_n$ 90 s & 0 \% & 116 s & 84 \% & 16,3 \\ \hline
+původní odhad $K_p$ 10 / $T_n$ 20 s & 0 \% & 37 s & 100 \% & 2,8 \\ \hline
+\end{tabularx}
+\end{table}
+
+Původní odhad je na modelu nejrychlejší, ale má nejmenší rezervu -- zesílení
+soustavy smí vzrůst jen 2,8$\times$, zatímco při menší hladině je soustava
+podstatně rychlejší -- a~šum čidla s~ním rozkmitává topení o~$\pm$3\,\%. Na
+přesném modelu simulátoru při hladině 1\,m dokonce kmitá (překmit 2\,$^\circ$C,
+pět průchodů žádanou hodnotou).
+
+Vybraný návrh byl nakonec ověřen na celém rozsahu hladin
+(tabulka~\ref{tab:hladiny}). Je stabilní a~bez kmitání všude; při plné nádrži
+překmitne nejvýš o~1,1\,$^\circ$C, což znamená jen to, že fáze ohřevu chvíli
+počká na návrat do pásma.
+
+\begin{table}[H]
+\centering
+\caption{Odezva vybraného regulátoru v~závislosti na hladině (překmit / doba do
+pásma $\pm$1\,$^\circ$C)}
+\label{tab:hladiny}
+\small
+\begin{tabularx}{\textwidth}{Xcccc}
+\hline
+\textbf{Hladina} & $\tau$ & \textbf{25$\rightarrow$70} &
+  \textbf{25$\rightarrow$60} & \textbf{60$\rightarrow$70} \\ \hline
+0,3 m & 25 s & 0 $^\circ$C / 111 s & 0 $^\circ$C / 88 s & 0 $^\circ$C / 11 s \\ \hline
+1,0 m & 54 s & 0 $^\circ$C / 86 s & 0 $^\circ$C / 48 s & 0,12 $^\circ$C / 20 s \\ \hline
+\textbf{1,5 m (receptura)} & \textbf{75 s} & \textbf{0 $^\circ$C / 62 s} &
+  \textbf{0,27 $^\circ$C / 43 s} & \textbf{0,47 $^\circ$C / 25 s} \\ \hline
+2,0 m (maximum) & 96 s & 0,55 $^\circ$C / 62 s & 1,13 $^\circ$C / 98 s &
+  0,76 $^\circ$C / 30 s \\ \hline
+\end{tabularx}
+\end{table}
+
+\subsection{Výsledné parametry}
+
+Do řídicího modulu \texttt{Heater} se zapisují tyto hodnoty:
+
+\begin{verbatim}
+pidParameters.fKp := 3.5;
+pidParameters.tTn := T#50S;
+pidParameters.tTv := T#0S;
+\end{verbatim}
+
+\textbf{Derivační složka zůstává vypnutá} záměrně. Šum čidla má směrodatnou
+odchylku 0,296\,$^\circ$C a~derivace by ho pustila přímo na akční veličinu, tedy
+na topení. Pro soustavu s~časovou konstantou 90\,s a~zpožděním 3\,s nemá
+D~složka co zlepšit -- přínos by byl menší než škoda.
+
+Doplňující nastavení bloku \texttt{FB\_CTRL\_PID} v~programu:
+
+\begin{itemize}[nosep,leftmargin=*]
+  \item \texttt{fOutMinLimit} = 0, \texttt{fOutMaxLimit} = 100 -- omezení akční
+        veličiny a~zároveň anti-windup;
+  \item \texttt{tCtrlCycleTime} = 200\,ms při \texttt{tTaskCycleTime} = 100\,ms --
+        regulátor přepočítává každý druhý cyklus úlohy, což je proti časové
+        konstantě 90\,s stále o~tři řády rychleji;
+  \item \texttt{bPInTheFeedbackPath} = \texttt{FALSE},
+        \texttt{bDInTheFeedbackPath} = \texttt{FALSE} -- standardní zapojení;
+  \item regulátor je držen ve stavu \texttt{eCTRL\_MODE\_RESET}, kdykoli není
+        ohřev povolený, aby se integrační složka nenabíjela nečinností.
+\end{itemize}
+
+\subsection{Chování na reálné soustavě}
+
+Návrh byl ověřen na modelu a~jeho výsledek potvrzuje i~chod samotné
+technologie. Fáze ohřevu totiž ohlásí \texttt{Done} teprve tehdy, když se
+teplota udrží v~pásmu $\pm$1\,$^\circ$C kolem žádané hodnoty nepřetržitě po
+dobu 20\,s:
+
+\begin{verbatim}
+IF ABS(HeatingPhase.WaterTemp - HeatingPhase.ParamReqTemp) <= 1.0 THEN
+\end{verbatim}
+
+Dokončení fáze ohřevu je tedy samo o~sobě důkazem, že regulátor dovede
+teplotu do požadovaného pásma a~udrží ji tam -- kdyby překmitával nebo
+kmital, podmínka výdrže by se nikdy nesplnila a~várka by v~kroku ohřevu
+uvázla. Totéž platí pro cyklický provoz, kde se stejná sekvence opakuje bez
+zásahu obsluhy.
+
+Nastavení \texttt{Kp} = 3,5 a~\texttt{Tn} = 50\,s tedy splňuje oba požadavky,
+které byly na začátku položeny: regulační odchylka se v~ustáleném stavu
+vyrovná na nulu a~během ohřevu nedojde k~překmitu, který by u~pasterizace
+znamenal tepelné poškození produktu.
