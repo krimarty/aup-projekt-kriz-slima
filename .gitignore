@@ -27,3 +27,6 @@ LineIDs.dbg.bak
 
 # Trial license is bound to this PC (SystemId) and expires after 7 days
 *.tclrs
+
+# TwinCAT Scope - per-user view state
+VSSettings/
