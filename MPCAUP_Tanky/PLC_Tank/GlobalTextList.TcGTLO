@@ -36,6 +36,16 @@
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
+              <v n="TextID">"1098"</v>
+              <v n="TextDefault">"Hladina %.2f m"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
+              <v n="TextID">"553"</v>
+              <v n="TextDefault">"Hladina %d s"</v>
+              <l n="LanguageTexts" t="ArrayList" />
+            </o>
+            <o>
               <v n="TextID">"560"</v>
               <v n="TextDefault">"MAN"</v>
               <l n="LanguageTexts" t="ArrayList" />
@@ -502,7 +512,7 @@
             </o>
             <o>
               <v n="TextID">"1110"</v>
-              <v n="TextDefault">"Hladina [m]"</v>
+              <v n="TextDefault">"Hladina [mm]"</v>
               <l n="LanguageTexts" t="ArrayList" />
             </o>
             <o>
@@ -572,9 +582,9 @@
             </o>
           </l>
           <l n="Languages" t="ArrayList" />
-          <v n="GuidInit">{06ae5c69-045c-4a18-baa5-f099c8d55044}</v>
-          <v n="GuidReInit">{b1f1b0d1-527f-456d-9963-f97731ea933d}</v>
-          <v n="GuidExitX">{3334f79f-e472-470e-b1a3-ad6c8c3e0291}</v>
+          <v n="GuidInit">{e3d3f806-bc1b-49d8-8efa-c4d5290a0476}</v>
+          <v n="GuidReInit">{747eede2-e238-4c20-8c84-38fdaace4e12}</v>
+          <v n="GuidExitX">{27790be3-da86-48c4-bd6c-4bb4f9103fd1}</v>
         </o>
       </Data>
       <TypeList>

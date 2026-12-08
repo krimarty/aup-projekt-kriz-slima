@@ -24520,7 +24520,7 @@
                     </o>
                     <o>
                       <v n="Id">390574330L</v>
-                      <v n="Value">"Hladina [m]"</v>
+                      <v n="Value">"Hladina [mm]"</v>
                     </o>
                     <o>
                       <v n="Id">3729828405L</v>
@@ -26375,7 +26375,7 @@
                     </o>
                     <o>
                       <v n="Id">390574330L</v>
-                      <v n="Value">"%.2f m"</v>
+                      <v n="Value">"Hladina %.2f m"</v>
                     </o>
                     <o>
                       <v n="Id">2597686782L</v>
@@ -26384,6 +26384,10 @@
                     <o>
                       <v n="Id">2477733581L</v>
                       <v n="Value">"Global.Tank1.Filling.WaterLevel"</v>
+                    </o>
+                    <o>
+                      <v n="Id">823443203L</v>
+                      <v n="Value">"1098"</v>
                     </o>
                   </l>
                 </o>
