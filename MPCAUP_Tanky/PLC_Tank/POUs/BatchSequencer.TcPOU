@@ -5,15 +5,23 @@
 VAR
 	// Automaticka sekvence varky: plneni -> ohrev (s michanim) -> domichani -> vypousteni (s michanim)
 	// Ovladani online: bStart := TRUE (spusti), bStop := TRUE (zastavi vse), bCyclic := TRUE (opakovat porad dokola)
+	{attribute 'OPC.UA.DA' := '1'}
 	bStart : BOOL;
+	{attribute 'OPC.UA.DA' := '1'}
 	bStop : BOOL;
+	{attribute 'OPC.UA.DA' := '1'}
 	bCyclic : BOOL;
+	{attribute 'OPC.UA.DA' := '1'}
 	State : INT := 0;
 
 	// Parametry receptury
+	{attribute 'OPC.UA.DA' := '1'}
 	FillLevel : REAL := 1.5;		// m (rozsah cidla 0..2 m)
+	{attribute 'OPC.UA.DA' := '1'}
 	ReqTemp : REAL := 60.0;			// °C (nad 40 °C musi bezet michadlo, jinak simulator znici varku)
+	{attribute 'OPC.UA.DA' := '1'}
 	MixTime : TIME := T#20S;		// doba domichani po dosazeni teploty
+	{attribute 'OPC.UA.DA' := '1'}
 	DrainLevel : REAL := 0.03;		// m - hladina povazovana za prazdnou nadrz
 
 	MixTimer : TON;
