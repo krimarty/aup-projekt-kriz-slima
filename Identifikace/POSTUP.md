@@ -569,3 +569,45 @@ při stále velké rezervě stability (8,3 proti 2,8 u původního odhadu).
 Překmit do 0,7 °C zůstává v pásmu ±1 °C, takže fáze ohřevu ho nepozná.
 Potvrzení na soustavě: test v kap. 11 (očekávané hodnoty jsou tam už
 přepočítané pro nové parametry).
+
+## 13. Závislost na hladině (8. 12. 2026)
+
+Identifikace proběhla při jedné hladině, ale tepelná kapacita nádrže
+se s množstvím vody mění. Pro kontrolu je tepelný model přepsaný přímo
+z metody `Tank.Run()` simulátoru `maup.NET` (skript `overeni_hladiny.py`,
+stačí Python bez knihoven):
+
+```
+plášť:  C_T · dTt/dt = P − bTV·(Tt − Tv)                     C_T = 300 kg · 465 J/kgK
+voda:   (m0 + m)·c · dTv/dt = bTV·(Tt − Tv) − bVO·(Tv − To)
+        P = 15 MW · výkon/100, bTV = 50 kW/K, bVO = 100 kW/K, m0 = 300 kg
+```
+
+- **Zesílení na hladině nezávisí:** K = 15 MW / (100 · bVO) = 1,5 °C/%
+  (identifikace: 1,515).
+- **Časová konstanta s hladinou roste:** τ = (m0 + 1000·h)·c / bVO
+  = 12,5 + 41,8·h s — od 25 s při 0,3 m do 96 s při 2 m. Identifikovaných
+  90,4 s odpovídá hladině asi 1,86 m.
+- **Zpoždění** dělá plášť nádrže (asi 3 s, identifikace: 3,2 s).
+
+Identifikovaný model tedy fyzice simulátoru odpovídá. Regulátor
+Kp = 3,5 / Tn = 50 s na přesném modelu (překmit / doba do pásma ±1 °C):
+
+| hladina | τ | 25 → 70 °C | 25 → 60 °C | 60 → 70 °C |
+|---|---|---|---|---|
+| 0,3 m | 25 s | 0 °C / 111 s | 0 °C / 88 s | 0 °C / 11 s |
+| 1,0 m | 54 s | 0 °C / 86 s | 0 °C / 48 s | 0,12 °C / 20 s |
+| **1,5 m (receptura)** | **75 s** | **0 °C / 62 s** | **0,27 °C / 43 s** | **0,47 °C / 25 s** |
+| 2,0 m (maximum) | 96 s | 0,55 °C / 62 s | 1,13 °C / 98 s | 0,76 °C / 30 s |
+
+Regulátor je stabilní a bez kmitání na celém rozsahu hladin. Při malé
+hladině je soustava rychlá a odezva jen pomalejší (bez překmitu), při
+plné nádrži překmitne nejvýš o 1,1 °C — fáze ohřevu jen chvíli počká
+na návrat do pásma. Pro hladinu z receptury (1,5 m) je odezva nejlepší.
+
+Pro srovnání: původní odhad Kp 10 / Tn 20 s při malé hladině kmitá
+(překmit 2 °C, pět průchodů žádanou hodnotou při 1 m).
+
+Kdyby bylo potřeba stejnou odezvu na všech hladinách, šlo by parametry
+přepočítávat podle hladiny (`Tn ≈ τ(h)`), tzv. gain scheduling. Pro tuhle
+úlohu to potřeba není.
