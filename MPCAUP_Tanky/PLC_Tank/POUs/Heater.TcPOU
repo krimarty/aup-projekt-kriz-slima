@@ -19,8 +19,9 @@ VAR
 END_VAR
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[pidParameters.fKp := 1.8; //P - identifikace 6.12.2026: K = 1,515 C na % vykonu, tau = 90,4 s, L = 3,2 s
-pidParameters.tTn := T#90S; //I - lambda/IMC ladeni, lambda = tau/3 = 30 s: bez prekmitu, ustaleni 121 s
+      <ST><![CDATA[pidParameters.fKp := 3.5; //P - soustava z identifikace 6.12.2026: K = 1,515 C na % vykonu, tau = 90,4 s, L = 3,2 s
+pidParameters.tTn := T#50S; //I - navrh Identifikace/navrh_regulatoru.m (PID Tuner + overeni na 3 situacich se saturaci):
+                            //    prekmit max. 0,7 C, do pasma +-1 C za 27..62 s, bezpecnost v zesileni 8,3 (drive Kp 1,8, Tn 90 s: 72..116 s)
 pidParameters.tTv := T#0S; //D vypnuto - sum cidla 0,296 C by derivace pustila primo na topeni
 pidParameters.tCtrlCycleTime := T#200MS;
 pidParameters.tTaskCycleTime := T#100MS;

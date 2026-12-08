@@ -373,6 +373,9 @@ pidParameters.tTn := T#90S;
 pidParameters.tTv := T#0S;
 ```
 
+> **Aktualizace 8. 12.:** tyhle parametry nahradil návrh v kap. 12
+> (`fKp := 3.5`, `tTn := T#50S`), který počítá i s omezením výkonu.
+
 Původní hodnoty byly `fKp := 10` a `tTn := T#20S`. Simulace v kap. 10
 ukazuje, že na modelu nejsou nestabilní — jsou rychlejší, ale s menší
 rezervou stability a s větším přenosem šumu na topení. Volba mezi nimi je
@@ -453,23 +456,24 @@ patří do zprávy.
 ### Co má vyjít
 
 Simulace uzavřené smyčky s identifikovaným modelem, saturací 0 až 100 %
-a anti-windupem, při `Kp = 1,8` a `Tn = 90 s`:
+a anti-windupem. V PLC jsou od 8. 12. parametry z kap. 12 (`Kp = 3,5`,
+`Tn = 50 s`); pro srovnání i předchozí ladění `Kp = 1,8`, `Tn = 90 s`:
 
-| veličina | studený start 25 na 60 °C | skok 60 na 70 °C |
-|---|---|---|
-| počáteční výkon | 64 % | 41 % |
-| maximální výkon | 66 % | 42 % |
-| překmit | 0 % | 0 % |
-| čas do pásma +-1 °C | 108 s | 72 s |
-| ustálený výkon | 23 % | 30 % |
-| trvalá regulační odchylka | 0 °C | 0 °C |
+| veličina | 25 → 60 °C, Kp 3,5 / Tn 50 | 60 → 70 °C, Kp 3,5 / Tn 50 | 25 → 60 °C, Kp 1,8 / Tn 90 | 60 → 70 °C, Kp 1,8 / Tn 90 |
+|---|---|---|---|---|
+| počáteční výkon | 100 % | 59 % | 64 % | 41 % |
+| maximální výkon | 100 % (asi 7 s) | 61 % | 66 % | 42 % |
+| překmit | 0,7 °C | 0,7 °C | 0 °C | 0 °C |
+| čas do pásma +-1 °C | 46 s | 27 s | 108 s | 72 s |
+| ustálený výkon | 23 % | 30 % | 23 % | 30 % |
+| trvalá regulační odchylka | 0 °C | 0 °C | 0 °C | 0 °C |
 
-Výkon nikde nenarazí na 100 %, takže smyčka zůstává v lineární oblasti
-a tahle předpověď má platit docela přesně.
+Při studeném startu s novými parametry narazí výkon na 100 % jen asi na
+7 s, pak je smyčka v lineární oblasti a předpověď má platit docela přesně.
 
 > **Pozor na šum.** Čidlo teploty má směrodatnou odchylku 0,296 °C, takže
 > se ustálená teplota bude pohybovat v pásmu zhruba +-0,9 °C kolem žádané
-> a topný výkon bude kmitat asi o +-0,5 % (to je `Kp` krát šum). To není
+> a topný výkon bude kmitat asi o +-1 % (to je `Kp` krát šum). To není
 > závada regulátoru, to je šum měření. Proto je kritérium pásmo +-1 °C
 > a ne těsnější.
 
@@ -481,7 +485,7 @@ a tahle předpověď má platit docela přesně.
 | pomalé kmitání s periodou v minutách | `tTn` je příliš krátké |
 | trvalá odchylka od žádané hodnoty | integrační složka nepracuje, nebo výstup trvale saturuje |
 | výkon trvale na 100 % | žádaná teplota je nad tím, co soustava uhraje |
-| ustálení výrazně pomalejší než 108 s | zesílení soustavy je ve skutečnosti menší, model je třeba přeidentifikovat |
+| ustálení výrazně pomalejší než 46 s (studený start na 60 °C) | zesílení soustavy je ve skutečnosti menší, model je třeba přeidentifikovat |
 
 ### Nepovinně: odolnost proti poruše
 
@@ -489,3 +493,79 @@ Hezčí důkaz funkce integrační složky než samotný skok žádané hodnoty:
 nechat teplotu ustálit na 60 °C a pak krátce otevřít napouštěcí ventil.
 Přiteče studená voda, teplota klesne a regulátor ji musí sám vrátit zpátky
 na 60 °C bez trvalé odchylky. Do zprávy je to dobrý obrázek.
+
+## 12. Návrh regulátoru nástrojem PID Tuner (8. 12. 2026)
+
+Skript `navrh_regulatoru.m` projde postup kap. 11.1.3 a vygeneruje obrázky
+do `obrazky/`. Potřebuje Simulink Control Design (už je nainstalovaný).
+
+### Postup
+
+1. **Identifikace** — proložení naměřené přechodové charakteristiky
+   modelem prvního řádu se zpožděním (kap. 9).
+
+   ![Identifikace](obrazky/obr1_identifikace.png)
+
+2. **Regulační smyčka v Simulinku** podle skript: PID Controller ve formě
+   Ideal (PI, Limit output 0..100, anti-windup Clamping), Saturation 0..100,
+   identifikovaná soustava.
+
+   ![Model v Simulinku](obrazky/obr2_model_simulink.png)
+
+3. **Linearizace a ladění.** Soustava se linearizuje přímo z modelu
+   (`linearize`, stejně jako tlačítko *Tune*) a `pidtune` hledá PI
+   regulátor pro mřížku rychlostí odezvy (posuvník *Response time*,
+   šířka pásma 0,005–0,15 rad/s) a fázových bezpečností 60–80° (posuvník
+   *Transient Behavior*) — 125 návrhů. Každý se odsimuluje i se saturací.
+
+   ![Vliv rychlosti odezvy](obrazky/obr3_ladeni_rychlost.png)
+
+   Nejlepší návrh samotného PID Tuneru pro skok na 70 °C je Kp = 4,75,
+   Tn = 29 s. PID Tuner ale ladí lineární smyčku a na jeden skok — při
+   jiném skoku je saturace jinak dlouhá a tenhle návrh přeleze o 1,5 °C.
+
+4. **Doladění na provozní situace.** Návrhy PID Tuneru a jemná mřížka kolem
+   nich (jako ruční posun posuvníků) se ověří na třech situacích:
+   studený start na 70 °C, studený start na 60 °C a změna 60 → 70 °C.
+   Kritéria: překmit nejvýš 0,7 °C v každé situaci (zbytek do pásma
+   ±1 °C fáze Heating je rezerva na šum čidla), bezpečnost v zesílení
+   aspoň 4 (model platí pro jednu hladinu), šum na výkonu pod 2 %.
+   Vybere se nejrychlejší.
+
+   | parametry | 24,7 → 70 °C | 24,7 → 60 °C | 60 → 70 °C | bezpečnost v zesílení |
+   |---|---|---|---|---|
+   | PID Tuner Kp 4,75 / Tn 29 s | 0,75 °C / 45 s | 1,19 °C / 67 s | 1,48 °C / 56 s | 6,0 |
+   | **vybráno Kp 3,5 / Tn 50 s** | **0,19 °C / 62 s** | **0,69 °C / 46 s** | **0,67 °C / 27 s** | **8,3** |
+   | předchozí Kp 1,8 / Tn 90 s | 0 °C / 116 s | 0 °C / 109 s | 0 °C / 72 s | 16,3 |
+
+   (překmit / doba do pásma ±1 °C od skoku)
+
+5. **Rezervy stability** vybraného návrhu:
+
+   ![Frekvenční charakteristika](obrazky/obr4_bode_rezervy.png)
+
+6. **Ověření v Simulinku** proti předchozím a původním parametrům:
+
+   ![Ověření v Simulinku](obrazky/obr5_overeni_simulink.png)
+
+   | parametry | překmit | ustálení | max. výkon | bezpečnost v zesílení |
+   |---|---|---|---|---|
+   | **nové Kp 3,5 / Tn 50 s** | 0,5 % | 62 s | 100 % | 8,3 |
+   | předchozí Kp 1,8 / Tn 90 s | 0 % | 116 s | 84 % | 16,3 |
+   | původní Kp 10 / Tn 20 s | 0 % | 37 s | 100 % | 2,8 |
+
+### Výsledek
+
+V [Heater.TcPOU](../MPCAUP_Tanky/PLC_Tank/POUs/Heater.TcPOU):
+
+```iecst
+pidParameters.fKp := 3.5;
+pidParameters.tTn := T#50S;
+pidParameters.tTv := T#0S;
+```
+
+Oproti předchozímu ladění je náběh na teplotu zhruba dvakrát rychlejší
+při stále velké rezervě stability (8,3 proti 2,8 u původního odhadu).
+Překmit do 0,7 °C zůstává v pásmu ±1 °C, takže fáze ohřevu ho nepozná.
+Potvrzení na soustavě: test v kap. 11 (očekávané hodnoty jsou tam už
+přepočítané pro nové parametry).
