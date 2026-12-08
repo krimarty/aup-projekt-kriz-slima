@@ -20034,15 +20034,15 @@
                     </o>
                     <o>
                       <v n="Id">3837067714L</v>
-                      <v n="Value" t="Single">2</v>
+                      <v n="Value" t="Single">200</v>
                     </o>
                     <o>
                       <v n="Id">2867424708L</v>
-                      <v n="Value" t="Single">1</v>
+                      <v n="Value" t="Single">50</v>
                     </o>
                     <o>
                       <v n="Id">440407611L</v>
-                      <v n="Value" t="Single">1</v>
+                      <v n="Value" t="Single">10</v>
                     </o>
                     <o>
                       <v n="Id">2114303691L</v>
@@ -20148,7 +20148,7 @@
                     </o>
                     <o>
                       <v n="Id">1500670465L</v>
-                      <v n="Value">"%.2f"</v>
+                      <v n="Value">"%.0f"</v>
                     </o>
                     <o>
                       <v n="Id">2233288781L</v>
@@ -20813,7 +20813,7 @@
                     </o>
                     <o>
                       <v n="Id">2216112L</v>
-                      <v n="Value">"Global.Tank1.Filling.WaterLevel"</v>
+                      <v n="Value">"Global.VisWaterLevelCm"</v>
                     </o>
                   </l>
                 </o>
@@ -25349,7 +25349,7 @@
                     </o>
                     <o>
                       <v n="Id">390574330L</v>
-                      <v n="Value">"Hladina [m]"</v>
+                      <v n="Value">"Hladina [cm]"</v>
                     </o>
                     <o>
                       <v n="Id">3729828405L</v>

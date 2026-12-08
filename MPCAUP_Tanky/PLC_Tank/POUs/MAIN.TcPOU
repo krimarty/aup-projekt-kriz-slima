@@ -7,7 +7,10 @@ VAR
 END_VAR
 ]]></Declaration>
     <Implementation>
-      <ST><![CDATA[Global.secImp := NOT(Global.secImp);]]></ST>
+      <ST><![CDATA[Global.secImp := NOT(Global.secImp);
+
+// level for the bar display in cm (the bar display shows whole numbers only)
+Global.VisWaterLevelCm := Global.Tank1.Filling.WaterLevel * 100.0;]]></ST>
     </Implementation>
     <LineIds Name="MAIN">
       <LineId Id="337" Count="0" />
